@@ -6,8 +6,13 @@ from pathlib import Path
 
 MODELS: dict[str, dict] = {}
 
-for _key, _entry in json.loads(
+_raw = json.loads(
     (Path(__file__).parent / "models.json").read_text(encoding="utf-8")
-).items():
+)
+DATA_META = _raw.get("_meta", {})
+
+for _key, _entry in _raw.items():
+    if _key.startswith("_"):
+        continue
     MODELS[_key] = _entry
     MODELS[_entry["name"].lower()] = _entry

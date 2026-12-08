@@ -1,8 +1,11 @@
-/* Prompt Tuner frontend: model lookup, behavior display, prompt analysis,
-   trick-based hardening, change highlighting, Markdown export. */
+/* Prompt Tuner frontend: model analysis, multi-model selection, comparison,
+   task-based recommendation, trick-based hardening, diff highlighting,
+   response grading, cost estimation, local prompt library, Markdown export. */
 
 let MODELS = {};
+let DATA_META = {};
 let TRICKS = [];
+let SELECTED = []; // [{name, entry|null}]
 
 const ARCHETYPE_LABEL = {
   standard: "Standard chat model",
@@ -22,50 +25,115 @@ const WHY = {
 };
 
 const CODE_WORDS = ["implement", "function", "write", "code", "class", "endpoint", "api", "script", "component", "refactor", "sql", "regex", "parse", "convert", "fix", "bug", "error", "debug", "fails", "crash", "wrong", "broken", "algorithm", "optimize", "handle", "validate", "test"];
-const FACT_WORDS = ["who", "what", "when", "why", "history", "latest", "fact", "true", "source", "according", "version", "release", "current", "compare", "research"];
-const CRITERIA_WORDS = ["must", "should", "criteria", "requirement", "so that", "passing", "within", "limit", "constraint"];
+const CRITERIA_WORDS = ["must", "should", "criteria", "requirement", "passing", "within", "limit", "constraint"];
 const MICROMANAGE_PATTERNS = [/think\s+step[- ]by[- ]step[:,]?\s*/gi, /\bstep[- ]by[- ]step[:,]?\s*/gi, /\bfirst\s+outline,?\s+then\s+implement\b[:,]?\s*/gi, /\bdon'?t\s+be\s+lazy[:,]?\s*/gi];
 
 const $ = (id) => document.getElementById(id);
-let LAST_RESULT = null; // {text, tricks, model, archetype, original}
+const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/* ---------------- data loading ---------------- */
+
+function modelEntries() {
+  return Object.values(MODELS).filter((m) => m && m.name);
+}
 
 async function loadData() {
   const [m, t] = await Promise.all([
     fetch("/static/models.json").then((r) => r.json()),
     fetch("/static/tricks.json").then((r) => r.json()),
   ]);
+  DATA_META = m._meta || {};
   MODELS = m;
   TRICKS = t.tricks;
+
   const list = $("model-list");
   const chips = $("chips");
-  for (const m of Object.values(MODELS)) {
+  for (const m of modelEntries()) {
     const opt = document.createElement("option");
     opt.value = m.name;
     list.appendChild(opt);
 
     const chip = document.createElement("button");
     chip.className = "chip";
+    chip.dataset.key = m.name;
     chip.textContent = m.name;
-    chip.addEventListener("click", () => {
-      $("model-input").value = m.name;
-      lookup();
-    });
+    chip.title = "Click to add/remove from the selected set";
+    chip.addEventListener("click", () => toggleSelected(m.name, m));
     chips.appendChild(chip);
   }
+  showDataAge();
 }
 
 function findModel(query) {
   const q = query.trim().toLowerCase();
-  if (MODELS[q]) return MODELS[q];
-  for (const m of Object.values(MODELS)) {
+  if (MODELS[q] && MODELS[q].name) return MODELS[q];
+  for (const m of modelEntries()) {
     if (m.name.toLowerCase() === q) return m;
   }
-  for (const m of Object.values(MODELS)) {
+  for (const m of modelEntries()) {
     if (m.name.toLowerCase().includes(q) || q.includes(m.name.toLowerCase().split(" (")[0])) {
       return m;
     }
   }
   return null;
+}
+
+function showDataAge() {
+  if (!DATA_META.lastUpdated) return;
+  const days = Math.floor((Date.now() - new Date(DATA_META.lastUpdated)) / 86400000);
+  const el = $("data-age");
+  if (!el) return;
+  el.textContent =
+    days > 60
+      ? `⚠️ Model data is ${days} days old (last updated ${DATA_META.lastUpdated}) — pricing and specs may be stale. Run update_data.py to refresh.`
+      : `Model data last updated ${DATA_META.lastUpdated} (${days} day${days === 1 ? "" : "s"} ago).`;
+  el.classList.toggle("stale", days > 60);
+}
+
+/* ---------------- selection set ---------------- */
+
+function isSelected(name) {
+  return SELECTED.some((s) => s.name === name);
+}
+
+function toggleSelected(name, entry) {
+  if (isSelected(name)) {
+    SELECTED = SELECTED.filter((s) => s.name !== name);
+  } else {
+    SELECTED.push({ name, entry: entry || findModel(name) });
+  }
+  renderSelected();
+}
+
+function addToSelectedFromInput() {
+  const q = $("model-input").value.trim();
+  if (!q) { $("model-input").focus(); return null; }
+  const entry = findModel(q);
+  const name = entry ? entry.name : q;
+  if (!isSelected(name)) SELECTED.push({ name, entry });
+  renderSelected();
+  return entry;
+}
+
+function renderSelected() {
+  $("selected-wrap").classList.toggle("hidden", SELECTED.length === 0);
+  const list = $("selected-list");
+  list.innerHTML = "";
+  for (const s of SELECTED) {
+    const chip = document.createElement("button");
+    chip.className = "chip active";
+    chip.textContent = "✓ " + s.name;
+    chip.title = "Click to remove";
+    chip.addEventListener("click", () => toggleSelected(s.name));
+    list.appendChild(chip);
+  }
+  document.querySelectorAll("#chips .chip").forEach((c) => {
+    c.classList.toggle("active", isSelected(c.dataset.key));
+  });
+  $("optimize-btn").textContent =
+    SELECTED.length > 1
+      ? `Optimize + harden for ${SELECTED.length} models`
+      : "Optimize + harden for selected model";
 }
 
 /* ---------------- model info panel ---------------- */
@@ -78,13 +146,13 @@ function fillList(id, items) {
     li.textContent = it;
     ul.appendChild(li);
   }
-  ul.parentElement.classList.toggle("hidden", !items || !items.length);
+  $(id.replace("m-", "cell-")).classList.toggle("hidden", !items || !items.length);
 }
 
 function fillText(id, value) {
   const el = $(id);
   el.textContent = value || "—";
-  el.parentElement.classList.toggle("hidden", !value);
+  el.closest(".info-cell").classList.toggle("hidden", !value);
 }
 
 function showBehavior(entry, source) {
@@ -97,6 +165,8 @@ function showBehavior(entry, source) {
     source === "web-search" ? "via live web search" : "knowledge base";
   $("model-behavior").textContent = entry.behavior;
 
+  fillText("m-origin", entry.origin || (entry.vendor ? `${entry.vendor}` : null));
+  fillText("m-tunedfor", entry.tunedFor);
   fillList("m-strengths", entry.strengths);
   fillList("m-weaknesses", entry.weaknesses);
   fillText("m-bestfor", entry.bestFor);
@@ -161,18 +231,70 @@ async function lookup() {
   }
 }
 
+/* ---------------- comparison ---------------- */
+
+const COMPARE_ROWS = [
+  ["From", (m) => m.origin || m.vendor],
+  ["Tuned for", (m) => m.tunedFor],
+  ["Type", (m) => ARCHETYPE_LABEL[m.archetype] || m.archetype],
+  ["Context", (m) => m.context],
+  ["Strengths", (m) => (m.strengths || []).join("; ")],
+  ["Weaknesses", (m) => (m.weaknesses || []).join("; ")],
+  ["Best for", (m) => m.bestFor],
+  ["Pricing (approx.)", (m) => m.pricing],
+  ["Speed", (m) => m.speed],
+  ["Access", (m) => m.access],
+  ["Agentic", (m) => m.agentic],
+  ["Multimodal", (m) => m.multimodal],
+  ["Try instead", (m) => m.alternatives],
+];
+
+function compare() {
+  const entries = SELECTED.map((s) => s.entry).filter(Boolean);
+  if (entries.length < 2) return;
+  const table = $("compare-table");
+  table.innerHTML = "";
+
+  const thead = document.createElement("tr");
+  const th0 = document.createElement("th");
+  thead.appendChild(th0);
+  for (const m of entries) {
+    const th = document.createElement("th");
+    th.textContent = m.name;
+    thead.appendChild(th);
+  }
+  table.appendChild(thead);
+
+  for (const [label, get] of COMPARE_ROWS) {
+    const tr = document.createElement("tr");
+    const td0 = document.createElement("td");
+    td0.className = "row-label";
+    td0.textContent = label;
+    tr.appendChild(td0);
+    for (const m of entries) {
+      const td = document.createElement("td");
+      td.textContent = get(m) || "—";
+      tr.appendChild(td);
+    }
+    table.appendChild(tr);
+  }
+  $("compare").classList.remove("hidden");
+  $("compare").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
 /* ---------------- prompt analysis + tricks ---------------- */
 
 function analyzePrompt(prompt) {
   const text = " " + prompt.toLowerCase() + " ";
-  const has = (words) => words.some((w) => text.includes(" " + w + " ") || text.includes(w + " ") && text.includes(" " + w));
+  const hasWord = (w) => text.includes(" " + w + " ");
   return {
     text,
-    isCode: has(CODE_WORDS),
-    isFactual: has(FACT_WORDS),
+    isCode: CODE_WORDS.some(hasWord),
+    isFactual: /\b(who|what|when|where|which|history|latest|fact|true|source|according|version|release|current)\b/.test(text),
     isReport: /\b(report|analysis|analyz|compare|research|audit|summar|review|assess|evaluat)\b/.test(text),
     isDebug: /\b(bug|error|fails?|crash|wrong|broken|debug|root cause)\b/.test(text),
-    hasCriteria: CRITERIA_WORDS.some((w) => text.includes(" " + w + " ")) || /\bso that\b/.test(text),
+    isLarge: /\b(entire|whole|codebase|architecture|platform|system|migrate|refactor)\b/.test(text),
+    hasCriteria: CRITERIA_WORDS.some(hasWord) || /\bso that\b/.test(text),
     short: prompt.trim().length < 60,
   };
 }
@@ -194,7 +316,7 @@ function trickApplies(trick, flags, archetype, mode) {
 function selectTricks(flags, archetype, mode) {
   const sel = [];
   for (const t of TRICKS) {
-    if (t.id === "no-placeholder" && flags.isCode === false && archetype === "ide") continue;
+    if (t.id === "no-placeholder" && !flags.isCode && archetype === "ide") continue;
     if (trickApplies(t, flags, archetype, mode)) sel.push(t);
     if (sel.length >= 6) break;
   }
@@ -209,7 +331,6 @@ function stripMicromanagement(prompt) {
 
 function optimizeLocally(prompt, archetype, outputMode, language) {
   const lang = language.trim();
-  const full = outputMode === "full";
   const flags = analyzePrompt(prompt);
   const tricks = selectTricks(flags, archetype, outputMode);
   const strip = tricks.find((t) => t.type === "strip");
@@ -220,8 +341,10 @@ function optimizeLocally(prompt, archetype, outputMode, language) {
 
   let text;
   if (archetype === "ide") {
-    const short = effectivePrompt.length > 160 ? effectivePrompt.slice(0, effectivePrompt.lastIndexOf(" ", 157)).trimEnd() + "…" : effectivePrompt;
-    const inline = rules.length ? rules.join(" ") : (full ? "return complete code." : "return only changed lines.");
+    const short = effectivePrompt.length > 160
+      ? effectivePrompt.slice(0, effectivePrompt.lastIndexOf(" ", 157)).trimEnd() + "…"
+      : effectivePrompt;
+    const inline = rules.length ? rules.join(" ") : (outputMode === "full" ? "return complete code." : "return only changed lines.");
     text = `${short}${lang ? ` (${lang})` : ""} — current file only. ${inline}`;
   } else if (archetype === "reasoning") {
     text =
@@ -243,6 +366,179 @@ function optimizeLocally(prompt, archetype, outputMode, language) {
       rules.map((r) => `- ${r}`).join("\n");
   }
   return { text, tricks, effectivePrompt };
+}
+
+/* ---------------- recommendation scoring ---------------- */
+
+function recommendModels(entries, flags) {
+  const scored = entries.map((m) => {
+    let score = 0;
+    const reasons = [];
+    const blob = [m.tunedFor, m.bestFor, (m.strengths || []).join(" "), m.behavior, m.agentic]
+      .join(" ").toLowerCase();
+
+    if (flags.isDebug && m.archetype === "reasoning") {
+      score += 4;
+      reasons.push("reasoning models are strongest at root-cause analysis and debugging");
+    }
+    if (flags.isCode && !flags.isDebug && !flags.isLarge) {
+      if (m.archetype === "code") { score += 4; reasons.push("code specialist tuned for implementation tasks"); }
+      else if (m.archetype === "standard") { score += 3; reasons.push("strong instruction following suits a well-scoped code task"); }
+      else if (m.archetype === "reasoning") { score += 2; reasons.push("reasoning helps, but may be slow and costly for routine code"); }
+    }
+    if (flags.isCode && flags.isLarge) {
+      if (/multi-file|agentic|long-horizon|repo/.test(blob)) { score += 4; reasons.push("built for multi-file / agentic work on larger scopes"); }
+      if (m.archetype === "ide" && !/retrieval|repo-aware/.test(blob)) { score -= 2; reasons.push("IDE completers are scoped too narrowly for a big refactor"); }
+      if (m.archetype === "reasoning") { score += 2; reasons.push("planning depth pays off on architectural tasks"); }
+    }
+    if ((flags.isReport || flags.isFactual) && !flags.isCode) {
+      if (m.archetype === "reasoning") { score += 2; reasons.push("deeper analysis for factual/analytical questions"); }
+      if (/citations|ground|rag|retrieval/.test(blob)) { score += 3; reasons.push("RAG-grounded with citation support"); }
+      if (/realtime|social|news|current events/.test(blob)) { score += 2; reasons.push("access to realtime data for current topics"); }
+    }
+    if (flags.isCode && /fill-in-the-middle|autocomplete|fim/.test(blob)) {
+      if (flags.short) { score += 3; reasons.push("built for short, local code edits"); }
+      else { score -= 2; reasons.push("completion-focused; too narrow for a full task"); }
+    }
+    if (!flags.isCode && m.archetype === "ide") {
+      score -= 2;
+      reasons.push("IDE tools are scoped to editor tasks, not general questions");
+    }
+    if (!reasons.length) {
+      reasons.push(`general fit as a ${ARCHETYPE_LABEL[m.archetype] || m.archetype}`);
+      score += 1;
+    }
+    return { model: m, score, reasons };
+  });
+  scored.sort((a, b) => b.score - a.score);
+  return scored;
+}
+
+/* ---------------- cost estimation ---------------- */
+
+function estimateTokens(s) {
+  return Math.max(1, Math.ceil((s || "").length / 4));
+}
+
+function estimateCost(entry, original, tuned) {
+  if (!entry || !entry.pricingIn) return null;
+  const inTok = estimateTokens(tuned);
+  const outTok = estimateTokens(tuned);
+  const inCost = (inTok / 1e6) * entry.pricingIn;
+  const outCost = (outTok / 1e6) * entry.pricingOut;
+  return {
+    inTok, outTok, inCost, outCost,
+    perRun: inCost + outCost,
+    per1k: (inCost + outCost) * 1000,
+    baseline: estimateTokens(original) / 1e6 * (entry.pricingIn + entry.pricingOut),
+  };
+}
+
+function costLineHtml(entry, original, tuned) {
+  const est = estimateCost(entry, original, tuned);
+  if (!est) return `<span class="cost subtle">Subscription-based pricing — no per-token estimate.</span>`;
+  const fmt = (v) => (v < 0.01 ? "$" + v.toFixed(5) : "$" + v.toFixed(4));
+  const delta = est.perRun - est.baseline;
+  const deltaTxt = delta >= 0 ? `+${fmt(delta)}` : `−${fmt(Math.abs(delta))}`;
+  return `<span class="cost">Est. cost: <strong>${fmt(est.perRun)}/run</strong> (${fmt(est.per1k)} per 1k runs) · ~${est.inTok} in / ~${est.outTok} tokens · hardening adds ${deltaTxt}/run · speed: ${escapeHtml(entry.speed || "unknown")}</span>`;
+}
+
+/* ---------------- response grading ---------------- */
+
+const GRADE_PATTERNS = {
+  placeholder: /(\/\/\s*rest|\/\*\s*rest|\.\.\.\s*unchanged|<!--\s*rest|\bTODO\b|\bimplement later\b|<placeholder>|\[insert .*?\])/i,
+  diff: /(^|\n)\s*(\+{1,3}|\-{1,3})\s|\b```diff\b|(^|\n)@@/m,
+  tests: /\b(test|spec)\b|\bassert\b|\bexpect\(|toEqual|assertEqual|\bshould (return|output|be)\b/i,
+  cite: /(https?:\/\/|\[\d+\]|\bsource[s]?:|\barxiv\b|\bper \b|\baccording to\b|\bi don't know\b|\bunknown\b)/i,
+  assumptions: /\bassumption/i,
+  edgeCases: /\bedge[- ]case/i,
+  contract: /\b(input|output|parameter|returns?|signature|contract)\b/i,
+  confidence: /\b(confiden|uncertain|less than 90|not fully sure)\b/i,
+  brevityProse: null,
+};
+
+function gradeResponse(response, tricks) {
+  const checks = [];
+  for (const t of tricks) {
+    switch (t.id) {
+      case "no-placeholder": {
+        const found = GRADE_PATTERNS.placeholder.test(response);
+        checks.push({ id: t.id, title: t.title, pass: !found, detail: found ? "placeholder patterns found in output" : "no placeholder patterns" });
+        break;
+      }
+      case "diff-only": {
+        const looksDiff = GRADE_PATTERNS.diff.test(response);
+        const huge = response.split(/\n/).length > 60 && !looksDiff;
+        checks.push({ id: t.id, title: t.title, pass: looksDiff, detail: looksDiff ? "diff-style output detected" : huge ? "no diff markers and long output — looks like a full reprint" : "no diff markers found" });
+        break;
+      }
+      case "tests": {
+        const has = GRADE_PATTERNS.tests.test(response);
+        checks.push({ id: t.id, title: t.title, pass: has, detail: has ? "test cases present" : "no test cases detected" });
+        break;
+      }
+      case "cite": {
+        const has = GRADE_PATTERNS.cite.test(response);
+        checks.push({ id: t.id, title: t.title, pass: has, detail: has ? "citations or explicit 'unknown' present" : "no citations and no explicit 'unknown'" });
+        break;
+      }
+      case "json-report": {
+        const block = response.match(/```json\n([\s\S]*?)```/) || response.match(/(\{[\s\S]*\})/);
+        let pass = false, detail = "no JSON found";
+        if (block) {
+          try {
+            const j = JSON.parse(block[1] || block[0]);
+            pass = !!(j.findings || j.summary);
+            detail = pass ? "valid JSON with expected fields" : "JSON present but missing 'findings'/'summary'";
+          } catch {
+            detail = "JSON block present but invalid";
+          }
+        }
+        checks.push({ id: t.id, title: t.title, pass, detail });
+        break;
+      }
+      case "assumptions": {
+        const has = GRADE_PATTERNS.assumptions.test(response);
+        checks.push({ id: t.id, title: t.title, pass: has, detail: has ? "assumptions listed" : "no assumptions section" });
+        break;
+      }
+      case "edge-cases": {
+        const has = GRADE_PATTERNS.edgeCases.test(response);
+        checks.push({ id: t.id, title: t.title, pass: has, detail: has ? "edge cases discussed" : "no edge-case discussion" });
+        break;
+      }
+      case "contract": {
+        const has = GRADE_PATTERNS.contract.test(response);
+        checks.push({ id: t.id, title: t.title, pass: has, detail: has ? "input/output contract stated" : "no explicit contract" });
+        break;
+      }
+      case "uncertainty": {
+        const has = GRADE_PATTERNS.confidence.test(response);
+        checks.push({ id: t.id, title: t.title, pass: has, detail: has ? "confidence flags present" : "no confidence flags" });
+        break;
+      }
+      case "brevity": {
+        const sentences = (response.match(/[.!?]+(\s|$)/g) || []).length;
+        const proseOnly = !/\b```\b/.test(response);
+        if (proseOnly && sentences > 5) {
+          checks.push({ id: t.id, title: t.title, pass: false, detail: `${sentences} sentences of prose (cap was 5, code blocks excluded)` });
+        } else {
+          checks.push({ id: t.id, title: t.title, pass: true, detail: proseOnly ? `${sentences} sentences` : "contains code artifact" });
+        }
+        break;
+      }
+      case "dod": {
+        const has = /(interpret|criteria|definition of done|success means)/i.test(response);
+        checks.push({ id: t.id, title: t.title, pass: has, detail: has ? "interpretation/criteria stated" : "no interpretation of success criteria" });
+        break;
+      }
+      default:
+        checks.push({ id: t.id, title: t.title, pass: null, detail: "process rule — not checkable from output alone" });
+    }
+  }
+  const checkable = checks.filter((c) => c.pass !== null);
+  const passed = checkable.filter((c) => c.pass).length;
+  return { checks, passed, total: checkable.length };
 }
 
 /* ---------------- diff highlighting ---------------- */
@@ -270,10 +566,6 @@ function diffTokens(a, b) {
   return out;
 }
 
-function escapeHtml(s) {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
 function renderHighlighted(original, tuned) {
   const diff = diffTokens(tokenize(original), tokenize(tuned));
   if (!diff) return escapeHtml(tuned);
@@ -295,88 +587,290 @@ function renderHighlighted(original, tuned) {
   return html;
 }
 
-/* ---------------- result rendering ---------------- */
+/* ---------------- prompt library (localStorage) ---------------- */
+
+const LIB_KEY = "prompt-tuner-library-v1";
+
+function loadLib() {
+  try { return JSON.parse(localStorage.getItem(LIB_KEY)) || []; } catch { return []; }
+}
+
+function saveLib(list) {
+  localStorage.setItem(LIB_KEY, JSON.stringify(list));
+  renderLibrary();
+}
+
+function saveToLibrary(item) {
+  const list = loadLib();
+  list.unshift({ id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), date: new Date().toISOString(), outcome: null, ...item });
+  saveLib(list);
+}
+
+function renderLibrary() {
+  const wrap = $("lib-list");
+  if (!wrap) return;
+  const q = ($("lib-search").value || "").toLowerCase();
+  const items = loadLib().filter((it) =>
+    !q || (it.model + " " + it.original + " " + it.tuned).toLowerCase().includes(q)
+  );
+  wrap.innerHTML = "";
+  $("lib-empty").classList.toggle("hidden", loadLib().length > 0);
+  if (!items.length) return;
+
+  for (const it of items) {
+    const card = document.createElement("div");
+    card.className = "lib-item";
+    const scoreTxt = it.grade ? ` · grade ${it.grade.passed}/${it.grade.total}` : "";
+    const outcomeTxt = it.outcome === "good" ? " 👍" : it.outcome === "bad" ? " 👎" : "";
+    card.innerHTML =
+      `<div class="lib-head"><strong>${escapeHtml(it.model)}</strong> · ${escapeHtml(it.date.slice(0, 10))}${scoreTxt}${outcomeTxt}</div>` +
+      `<div class="lib-snippet">${escapeHtml(it.tuned.slice(0, 180))}${it.tuned.length > 180 ? "…" : ""}</div>`;
+    const row = document.createElement("div");
+    row.className = "row";
+    const mk = (label, fn) => {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.addEventListener("click", fn);
+      return b;
+    };
+    row.appendChild(mk("Load", () => loadFromLibrary(it)));
+    row.appendChild(mk("👍", () => setOutcome(it.id, "good")));
+    row.appendChild(mk("👎", () => setOutcome(it.id, "bad")));
+    row.appendChild(mk("Delete", () => deleteFromLibrary(it.id)));
+    card.appendChild(row);
+    wrap.appendChild(card);
+  }
+}
+
+function setOutcome(id, outcome) {
+  const list = loadLib().map((it) => (it.id === id ? { ...it, outcome } : it));
+  saveLib(list);
+}
+
+function deleteFromLibrary(id) {
+  saveLib(loadLib().filter((it) => it.id !== id));
+}
+
+function loadFromLibrary(it) {
+  $("prompt-input").value = it.original;
+  $("model-input").value = it.model;
+  if (!isSelected(it.model)) toggleSelected(it.model, findModel(it.model));
+  $("result").scrollIntoView({ behavior: "smooth" });
+}
+
+function exportLibrary() {
+  const blob = new Blob([JSON.stringify(loadLib(), null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "prompt-tuner-library.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function importLibrary(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const imported = JSON.parse(reader.result);
+      if (!Array.isArray(imported)) throw new Error("not a list");
+      const existing = loadLib();
+      const ids = new Set(existing.map((x) => x.id));
+      saveLib([...imported.filter((x) => x && x.id && !ids.has(x.id)), ...existing]);
+    } catch {
+      alert("Import failed: not a valid Prompt Tuner library file.");
+    }
+  };
+  reader.readAsText(file);
+}
+
+/* ---------------- results rendering ---------------- */
 
 function optimize() {
   const prompt = $("prompt-input").value.trim();
   if (!prompt) { $("prompt-input").focus(); return; }
+  if (!SELECTED.length) addToSelectedFromInput();
+  if (!SELECTED.length) { $("model-input").focus(); return; }
 
-  const current = findModel($("model-input").value);
-  const archetype = current ? current.archetype : "standard";
-  const modelName = current ? current.name : $("model-input").value.trim() || "unknown model";
-  const sourceNote = current
-    ? `tuned for <strong>${current.name}</strong> (${ARCHETYPE_LABEL[archetype]})`
-    : `tuned for <strong>${modelName}</strong>, classified as a standard chat model — analyze the model first for a tighter match`;
+  const outputMode = $("output-mode").value;
+  const language = $("language").value;
+  const flags = analyzePrompt(prompt);
+  const resultsList = $("results-list");
+  resultsList.innerHTML = "";
 
-  const { text, tricks, effectivePrompt } = optimizeLocally(
-    prompt, archetype, $("output-mode").value, $("language").value
+  const usable = SELECTED.map((s) =>
+    s.entry || { name: s.name, archetype: "standard", vendor: "unknown" }
   );
 
-  LAST_RESULT = { text, tricks, model: modelName, archetype, original: prompt };
-
-  const view = $("optimized-view");
-  view.innerHTML = renderHighlighted(prompt, text);
-  $("optimized-output").textContent = text;
-  view.classList.remove("hidden");
-  $("optimized-output").classList.add("hidden");
-  $("plain-toggle").checked = false;
-
-  const tl = $("tricks-list");
-  tl.innerHTML = "<h3>Applied hardening tricks</h3>";
-  const ul = document.createElement("ul");
-  for (const t of tricks) {
-    const li = document.createElement("li");
-    li.innerHTML = `<strong>${t.title}</strong> — ${t.why}`;
-    ul.appendChild(li);
+  if (usable.length > 1) {
+    const ranked = recommendModels(usable, flags);
+    const rec = $("recommendation");
+    const best = ranked[0];
+    rec.innerHTML =
+      `<h3>🏆 Recommendation for this task</h3>` +
+      `<p class="best-pick"><strong>${escapeHtml(best.model.name)}</strong> — ${escapeHtml(best.reasons.join("; "))}.</p>` +
+      `<ol class="ranking">` +
+      ranked.map((r) =>
+        `<li><strong>${escapeHtml(r.model.name)}</strong> <span class="score">(${r.score > 0 ? "+" : ""}${r.score})</span> — ${escapeHtml(r.reasons.join("; "))}</li>`
+      ).join("") +
+      `</ol>`;
+    rec.classList.remove("hidden");
+  } else {
+    $("recommendation").classList.add("hidden");
   }
-  tl.appendChild(ul);
-  tl.classList.remove("hidden");
 
-  $("why").innerHTML = `${sourceNote}. ${WHY[archetype] || WHY.standard}`;
+  for (const m of usable) {
+    const archetype = m.archetype || "standard";
+    const { text, tricks } = optimizeLocally(prompt, archetype, outputMode, language);
+
+    const card = document.createElement("div");
+    card.className = "model-result";
+
+    const head = document.createElement("h3");
+    head.textContent = `${m.name} — ${ARCHETYPE_LABEL[archetype] || archetype}`;
+    card.appendChild(head);
+
+    const view = document.createElement("div");
+    view.className = "prompt-view";
+    view.innerHTML = renderHighlighted(prompt, text);
+    card.appendChild(view);
+
+    const plain = document.createElement("pre");
+    plain.className = "hidden";
+    plain.textContent = text;
+    card.appendChild(plain);
+
+    const row = document.createElement("div");
+    row.className = "row";
+    const copyBtn = document.createElement("button");
+    copyBtn.textContent = "Copy";
+    copyBtn.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(text); copyMsg.textContent = "Copied ✓"; }
+      catch { copyMsg.textContent = "Copy failed — use the plain text view."; }
+      setTimeout(() => (copyMsg.textContent = ""), 2000);
+    });
+    const dlBtn = document.createElement("button");
+    dlBtn.textContent = "Download .md report";
+    dlBtn.addEventListener("click", () => downloadMarkdown(m, { text, tricks, original: prompt }));
+    const plainLabel = document.createElement("label");
+    plainLabel.className = "opt inline";
+    plainLabel.innerHTML = `<input type="checkbox" /> Plain text`;
+    const checkbox = plainLabel.querySelector("input");
+    checkbox.addEventListener("change", () => {
+      view.classList.toggle("hidden", checkbox.checked);
+      plain.classList.toggle("hidden", !checkbox.checked);
+    });
+    const copyMsg = document.createElement("span");
+    copyMsg.className = "subtle";
+    row.append(copyBtn, dlBtn, plainLabel, copyMsg);
+    card.appendChild(row);
+
+    const cost = document.createElement("div");
+    cost.className = "cost-row";
+    cost.innerHTML = costLineHtml(m, prompt, text);
+    card.appendChild(cost);
+
+    const grade = document.createElement("details");
+    grade.className = "grade-box";
+    grade.innerHTML = `<summary>Grade the model's response against these rules</summary>`;
+    const gWrap = document.createElement("div");
+    const gText = document.createElement("textarea");
+    gText.rows = 5;
+    gText.placeholder = "Paste the response the model gave to this tuned prompt…";
+    const gBtn = document.createElement("button");
+    gBtn.textContent = "Grade response";
+    const gOut = document.createElement("div");
+    gBtn.addEventListener("click", () => {
+      const resp = gText.value.trim();
+      if (!resp) { gText.focus(); return; }
+      const result = gradeResponse(resp, tricks);
+      gOut.innerHTML =
+        `<p class="grade-score"><strong>${result.passed}/${result.total} rules followed</strong></p>` +
+        `<ul class="grade-list">` +
+        result.checks.map((c) =>
+          `<li class="${c.pass === true ? "pass" : c.pass === false ? "fail" : "na"}">${c.pass === true ? "✅" : c.pass === false ? "❌" : "➖"} <strong>${escapeHtml(c.title)}</strong> — ${escapeHtml(c.detail)}</li>`
+        ).join("") +
+        `</ul>`;
+      const saveBtn = document.createElement("button");
+      saveBtn.textContent = "💾 Save prompt + grade to library";
+      saveBtn.addEventListener("click", () => {
+        saveToLibrary({
+          model: m.name, archetype, original: prompt, tuned: text,
+          tricks: tricks.map((t) => t.title),
+          grade: { passed: result.passed, total: result.total },
+        });
+        saveBtn.textContent = "Saved ✓";
+        setTimeout(() => (saveBtn.textContent = "💾 Save prompt + grade to library"), 1500);
+      });
+      gOut.appendChild(saveBtn);
+    });
+    gWrap.append(gText, gBtn, gOut);
+    grade.appendChild(gWrap);
+    card.appendChild(grade);
+
+    const tl = document.createElement("div");
+    tl.className = "tricks-list";
+    tl.innerHTML = `<h4>Applied hardening tricks</h4>`;
+    const ul = document.createElement("ul");
+    for (const t of tricks) {
+      const li = document.createElement("li");
+      li.innerHTML = `<strong>${t.title}</strong> — ${t.why}`;
+      ul.appendChild(li);
+    }
+    tl.appendChild(ul);
+    card.appendChild(tl);
+
+    const why = document.createElement("div");
+    why.className = "why";
+    why.innerHTML = WHY[archetype] || WHY.standard;
+    card.appendChild(why);
+
+    resultsList.appendChild(card);
+  }
+
   $("result").classList.remove("hidden");
+  renderLibrary();
   $("result").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
-function togglePlain() {
-  const plain = $("plain-toggle").checked;
-  $("optimized-view").classList.toggle("hidden", plain);
-  $("optimized-output").classList.toggle("hidden", !plain);
-}
+/* ---------------- markdown export ---------------- */
 
-function buildMarkdown() {
-  const r = LAST_RESULT;
-  const m = findModel(r.model) || {};
+function buildMarkdown(entry, result) {
+  const m = entry || {};
   const date = new Date().toISOString().slice(0, 16).replace("T", " ");
+  const est = estimateCost(m, result.original, result.text);
   const lines = [
     "# Prompt Tuning Report",
     "",
-    `**Model:** ${r.model}${m.vendor ? ` (${m.vendor})` : ""} — ${ARCHETYPE_LABEL[r.archetype] || r.archetype}`,
+    `**Model:** ${m.name}${m.vendor ? ` (${m.vendor})` : ""} — ${ARCHETYPE_LABEL[m.archetype] || m.archetype || ""}`,
+    `**From:** ${m.origin || m.vendor || "unknown"}`,
+    `**Tuned for:** ${m.tunedFor || "—"}`,
     `**Context window:** ${m.context || "unknown"}`,
     `**Generated:** ${date} by Prompt Tuner`,
+  ];
+  if (est) {
+    const fmt = (v) => (v < 0.01 ? "$" + v.toFixed(5) : "$" + v.toFixed(4));
+    lines.push(`**Est. cost:** ~${est.inTok} in / ~${est.outTok} tokens ≈ ${fmt(est.perRun)}/run (${fmt(est.per1k)} per 1,000 runs)`);
+  }
+  lines.push(
     "",
     "## Original prompt",
     "",
     "```",
-    r.original,
+    result.original,
     "```",
     "",
     "## Tuned prompt",
     "",
     "```",
-    r.text,
+    result.text,
     "```",
     "",
     "## Applied hardening tricks",
     "",
-  ];
-  for (const t of r.tricks) {
-    lines.push(`- **${t.title}** — ${t.why}`);
-  }
-  lines.push(
-    "",
-    "## Model notes",
-    ""
   );
+  for (const t of result.tricks) lines.push(`- **${t.title}** — ${t.why}`);
+  if (result.grade) lines.push(`- **Graded response:** ${result.grade.passed}/${result.grade.total} rules followed`);
+  lines.push("", "## Model notes", "");
   if (m.strengths) lines.push(`- **Strengths:** ${m.strengths.join("; ")}`);
   if (m.weaknesses) lines.push(`- **Watch out for:** ${m.weaknesses.join("; ")}`);
   if (m.bestFor) lines.push(`- **Best for:** ${m.bestFor}`);
@@ -385,12 +879,11 @@ function buildMarkdown() {
   return lines.join("\n") + "\n";
 }
 
-function downloadMarkdown() {
-  if (!LAST_RESULT) return;
-  const blob = new Blob([buildMarkdown()], { type: "text/markdown" });
+function downloadMarkdown(entry, result) {
+  const blob = new Blob([buildMarkdown(entry, result)], { type: "text/markdown" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  const slug = (LAST_RESULT.model || "prompt").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const slug = (entry.name || "prompt").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   a.download = `prompt-tuning-${slug}.md`;
   document.body.appendChild(a);
   a.click();
@@ -402,21 +895,24 @@ function downloadMarkdown() {
 
 function wire() {
   $("lookup-btn").addEventListener("click", lookup);
+  $("add-btn").addEventListener("click", addToSelectedFromInput);
   $("model-input").addEventListener("keydown", (e) => {
-    if (e.key === "Enter") lookup();
+    if (e.key === "Enter") { lookup(); addToSelectedFromInput(); }
   });
+  $("compare-btn").addEventListener("click", compare);
+  $("clear-btn").addEventListener("click", () => { SELECTED = []; renderSelected(); $("compare").classList.add("hidden"); });
   $("optimize-btn").addEventListener("click", optimize);
-  $("plain-toggle").addEventListener("change", togglePlain);
-  $("download-btn").addEventListener("click", downloadMarkdown);
-  $("copy-btn").addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText($("optimized-output").textContent);
-      $("copy-msg").textContent = "Copied ✓";
-    } catch {
-      $("copy-msg").textContent = "Select the text and copy manually.";
-    }
-    setTimeout(() => ($("copy-msg").textContent = ""), 2000);
+  $("lib-search").addEventListener("input", renderLibrary);
+  $("lib-export").addEventListener("click", exportLibrary);
+  $("lib-import").addEventListener("click", () => $("lib-import-file").click());
+  $("lib-import-file").addEventListener("change", (e) => {
+    if (e.target.files[0]) importLibrary(e.target.files[0]);
+    e.target.value = "";
   });
+  $("lib-clear").addEventListener("click", () => {
+    if (confirm("Delete all saved prompts?")) saveLib([]);
+  });
+  renderLibrary();
 }
 
 loadData().then(wire);

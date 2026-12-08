@@ -3,24 +3,35 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Prompt Tuner — Model Behavior & Prompt Optimizer</title>
+<title>Prompt Tuner — Model Behavior, Comparison & Prompt Optimizer</title>
 <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
 <header>
   <h1>🛠️ Prompt Tuner</h1>
-  <p>Pick an AI model to see how it behaves from a user's perspective — then paste your prompt and get a hardened, model-tuned version with changes highlighted.</p>
+  <p>Analyze AI models, compare them head-to-head, and get your prompt tuned + hardened for each one — with a recommendation of which model fits your task best.</p>
 </header>
 
 <main>
+  <div id="data-age" class="data-age subtle hidden"></div>
+
   <section class="card">
-    <label for="model-input"><strong>1. Model</strong></label>
+    <label for="model-input"><strong>1. Models</strong></label>
     <div class="row">
       <input id="model-input" list="model-list" placeholder="e.g. o1, Claude 3.5 Sonnet, Cursor, DeepSeek R1…" autocomplete="off" />
       <datalist id="model-list"></datalist>
-      <button id="lookup-btn">Analyze</button>
+      <button id="lookup-btn">Analyze info</button>
+      <button id="add-btn" class="primary-soft">+ Add to set</button>
     </div>
     <div id="chips" class="chips"></div>
+    <div id="selected-wrap" class="hidden">
+      <h3>Selected set <span class="subtle">(click to remove)</span></h3>
+      <div id="selected-list" class="chips"></div>
+      <div class="row">
+        <button id="compare-btn">⚖ Compare models</button>
+        <button id="clear-btn">Clear set</button>
+      </div>
+    </div>
   </section>
 
   <section id="behavior" class="card hidden">
@@ -34,6 +45,12 @@
     <p id="model-behavior"></p>
 
     <div class="info-grid">
+      <div class="info-cell" id="cell-origin">
+        <h4>Where it's from</h4><p id="m-origin"></p>
+      </div>
+      <div class="info-cell" id="cell-tuned">
+        <h4>What it's tuned for</h4><p id="m-tunedfor"></p>
+      </div>
       <div class="info-cell" id="cell-strengths">
         <h4>Strengths</h4><ul id="m-strengths"></ul>
       </div>
@@ -57,6 +74,13 @@
     <p class="subtle disclaimer">Pricing and specs are approximate list prices and can change — always verify on the vendor's page before purchasing.</p>
   </section>
 
+  <section id="compare" class="card hidden">
+    <h2>Head-to-head comparison</h2>
+    <div class="table-wrap">
+      <table id="compare-table"></table>
+    </div>
+  </section>
+
   <section class="card">
     <label for="prompt-input"><strong>2. Your prompt</strong></label>
     <textarea id="prompt-input" rows="5" placeholder="Paste the prompt you were about to send…"></textarea>
@@ -71,25 +95,27 @@
         <input id="language" placeholder="e.g. Python (optional)" />
       </label>
     </div>
-    <button id="optimize-btn" class="primary">Optimize + harden for this model</button>
+    <button id="optimize-btn" class="primary">Optimize + harden for selected models</button>
+    <p class="subtle" id="optimize-hint">Tip: add 2+ models to also get a recommendation of which one fits your task best.</p>
   </section>
 
   <section id="result" class="card hidden">
-    <h2>Tuned prompt</h2>
-    <div class="legend">
-      <span><mark>highlighted</mark> = added by the tuner</span>
-      <span><del>struck through</del> = removed from your prompt</span>
-    </div>
-    <div id="optimized-view" class="prompt-view"></div>
-    <pre id="optimized-output" class="hidden"></pre>
+    <h2>Results</h2>
+    <div id="recommendation" class="hidden"></div>
+    <div id="results-list"></div>
+  </section>
+
+  <section class="card" id="library-card">
+    <h2>📚 Prompt library <span class="subtle">(stored locally in your browser)</span></h2>
     <div class="row">
-      <button id="copy-btn">Copy</button>
-      <button id="download-btn">Download .md report</button>
-      <label class="opt inline"><input type="checkbox" id="plain-toggle" /> Plain text</label>
-      <span id="copy-msg" class="subtle"></span>
+      <input id="lib-search" placeholder="Search saved prompts…" />
+      <button id="lib-export">Export</button>
+      <button id="lib-import">Import</button>
+      <input type="file" id="lib-import-file" accept=".json" class="hidden" />
+      <button id="lib-clear">Clear all</button>
     </div>
-    <div id="tricks-list" class="hidden"></div>
-    <div id="why" class="why"></div>
+    <p id="lib-empty" class="subtle">Nothing saved yet — optimize a prompt, then use “Grade the model's response” → “Save prompt + grade to library”. Rate saved prompts 👍/👎 to build your own evidence base.</p>
+    <div id="lib-list"></div>
   </section>
 
   <section class="card examples">
@@ -110,7 +136,7 @@
   </section>
 </main>
 
-<footer>Prompt Tuner — knowledge base of major models, live web-search fallback, and an automatic prompt-hardening engine.</footer>
+<footer>Prompt Tuner — knowledge base of major models, live web-search fallback, head-to-head comparison, and an automatic prompt-hardening engine.</footer>
 
 <script src="/static/app.js"></script>
 </body>
