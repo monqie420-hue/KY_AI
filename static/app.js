@@ -193,8 +193,31 @@ function plainEnglish(m) {
     .replace(/\bide\b/g, "IDE")
     .replace(/\bai\b/g, "AI");
   const parts = [];
+
+  if (!m.vendor || m.vendor.toLowerCase() === "unknown") {
+    parts.push(`“${m.name}” is not in KY_AI's built-in knowledge base.`);
+    if (m.hf) {
+      const stats = [];
+      if (m.hf.downloads) stats.push(`${m.hf.downloads.toLocaleString()} downloads`);
+      if (m.hf.likes) stats.push(`${m.hf.likes} likes`);
+      if (m.hf.createdAt) stats.push(`added ${m.hf.createdAt}`);
+      parts.push(`Best match on Hugging Face: ${m.hf.id}${stats.length ? ` (${stats.join(", ")})` : ""}.`);
+      if (m.hf.tags && m.hf.tags.length) {
+        parts.push(`Listed abilities: ${m.hf.tags.slice(0, 6).join(", ")}.`);
+      }
+    } else {
+      parts.push(
+        "No confident match on Hugging Face either — it may be very new, private, or not a real model name. Check the live web results below before trusting anything."
+      );
+    }
+    parts.push(
+      `KY_AI still tunes your prompt below, treating it as a ${type.toLowerCase()} based on its name${m.hf && m.hf.tags && m.hf.tags.length ? " and Hugging Face tags" : ""}.`
+    );
+    return parts.join(" ");
+  }
+
   parts.push(
-    `${m.name} is ${m.vendor ? m.vendor + "'s" : "a"} ${type}, released ${m.released || "at an unknown date"}.`
+    `${m.name} is ${m.vendor}'s ${type}, released ${m.released || "at an unknown date"}.`
   );
   if (m.tunedFor) parts.push(`It was built/tuned for: ${m.tunedFor.toLowerCase().replace(/\.$/, "")}.`);
   if (m.bestFor) parts.push(`In practice, pick it when you need ${m.bestFor.toLowerCase().replace(/\.$/, "")}.`);
@@ -212,7 +235,9 @@ function plainEnglish(m) {
 function showBehavior(entry, source) {
   $("behavior").classList.remove("hidden");
   $("model-name").textContent = entry.name;
-  $("model-vendor").textContent = entry.vendor || "unknown vendor";
+  const vendorKnown = entry.vendor && entry.vendor.toLowerCase() !== "unknown";
+  $("model-vendor").textContent = vendorKnown ? entry.vendor : null;
+  $("model-vendor").classList.toggle("hidden", !vendorKnown);
   $("model-archetype").textContent = ARCHETYPE_LABEL[entry.archetype] || entry.archetype;
   $("model-released").textContent = entry.released ? `Released ${entry.released}` : null;
   $("model-released").classList.toggle("hidden", !entry.released);
@@ -222,6 +247,21 @@ function showBehavior(entry, source) {
     source === "web-search" ? "via live web search" : "knowledge base";
   $("model-plain").textContent = plainEnglish(entry);
   $("model-behavior").textContent = entry.behavior;
+
+  const hfBox = $("hf-box");
+  if (entry.hf) {
+    const stats = [];
+    if (entry.hf.downloads) stats.push(`${entry.hf.downloads.toLocaleString()} downloads`);
+    if (entry.hf.likes) stats.push(`${entry.hf.likes} likes`);
+    if (entry.hf.createdAt) stats.push(`added ${entry.hf.createdAt}`);
+    hfBox.innerHTML =
+      `🤗 Found on Hugging Face: <a href="${escapeHtml(entry.hf.url)}" target="_blank" rel="noopener">${escapeHtml(entry.hf.id)}</a>` +
+      (stats.length ? ` · ${stats.join(" · ")}` : "");
+    hfBox.classList.remove("hidden");
+  } else {
+    hfBox.classList.add("hidden");
+    hfBox.innerHTML = "";
+  }
 
   const origin = entry.origin || (entry.vendor && entry.vendor.toLowerCase() !== "unknown" ? entry.vendor : null);
   fillText("m-origin", origin);

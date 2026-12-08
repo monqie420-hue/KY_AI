@@ -98,29 +98,84 @@ def web_search(query: str, max_results: int = 5) -> list[dict]:
     return results
 
 
+HF_TAG_NOISE = {
+    "transformers", "safetensors", "text-generation-inference", "conversational",
+    "custom_code", "eval-results", "endpoints_compatible", "model-index",
+    "text-classification", "has_space",
+}
+
+
+def hf_lookup(name: str) -> dict | None:
+    """Best-effort Hugging Face Hub lookup (public API, no key needed).
+    Returns {id, url, org, downloads, likes, pipeline, createdAt, tags} or None."""
+    try:
+        resp = requests.get(
+            "https://huggingface.co/api/models",
+            params={"search": name, "limit": 5, "sort": "downloads", "direction": -1},
+            headers=UA,
+            timeout=6,
+        )
+        resp.raise_for_status()
+        items = resp.json()
+    except Exception:
+        return None
+    if not isinstance(items, list) or not items:
+        return None
+
+    q_tokens = name.lower().replace("-", " ").split()
+
+    def score(it: dict) -> tuple:
+        mid = (it.get("id") or "").lower().replace("-", " ").replace("/", " ")
+        return (sum(1 for t in q_tokens if t in mid), it.get("downloads") or 0)
+
+    items.sort(key=score, reverse=True)
+    best = items[0]
+    if score(best)[0] == 0:
+        return None
+
+    model_id = best.get("id") or ""
+    org = model_id.split("/")[0] if "/" in model_id else ""
+    tags = [
+        t
+        for t in best.get("tags", [])
+        if ":" not in t and t not in HF_TAG_NOISE
+    ][:8]
+    return {
+        "id": model_id,
+        "url": f"https://huggingface.co/{model_id}",
+        "org": org,
+        "downloads": best.get("downloads") or 0,
+        "likes": best.get("likes") or 0,
+        "pipeline": best.get("pipeline_tag") or "",
+        "createdAt": (best.get("createdAt") or "")[:10],
+        "tags": tags,
+    }
+
+
 # --------------------------------------------------------------------------
 # Simple heuristic classification of unknown models
 # --------------------------------------------------------------------------
 
 ARCHETYPE_HINTS = {
-    "reasoning": ["thinking", "reason", "chain-of-thought", "qwq"],
-    "code": ["code", "coder", "codestral", "devstral", "starcoder"],
+    "reasoning": ["thinking", "reason", "reasoning", "chain-of-thought", "qwq"],
+    "code": ["code", "coder", "coding", "codestral", "devstral", "starcoder"],
     "ide": ["copilot", "cursor", "autocomplete", "tabnine"],
 }
 
 SHORT_TOKENS = {"o1", "o3", "o4", "r1"}
 
 
-def classify_unknown(name: str, snippets: str = "") -> str:
-    # Classify from the model name only: generic AI search snippets mention
-    # words like "cursor"/"autocomplete" far too often to be reliable signals.
-    name_blob = name.lower()
-    for archetype, hints in ARCHETYPE_HINTS.items():
-        for hint in hints:
-            if re.search(rf"\b{re.escape(hint)}\b", name_blob):
-                return archetype
+def classify_unknown(name: str, snippets: str = "", evidence: str = "") -> str:
+    # Classify from the model name first, then from trusted evidence such as
+    # Hugging Face tags. Generic AI search snippets mention words like
+    # "cursor"/"autocomplete" far too often to be reliable signals.
+    for blob in (name.lower(), evidence.lower()):
+        for archetype, hints in ARCHETYPE_HINTS.items():
+            for hint in hints:
+                if re.search(rf"\b{re.escape(hint)}\b", blob):
+                    return archetype
     for token in sorted(SHORT_TOKENS):
-        if re.search(rf"\b{re.escape(token)}\b", name_blob):
+        if re.search(rf"\b{re.escape(token)}\b", name.lower()):
             return "reasoning"
     return "standard"
 
@@ -158,37 +213,65 @@ def model_profile(name: str):
     if entry:
         return jsonify({"source": "knowledge-base", "model": entry})
 
-    results = web_search(f"{name_clean} AI model context window coding behavior")
-    snippets = " ".join(r["snippet"] for r in results)
-    archetype = classify_unknown(name_clean, snippets)
+    hf = hf_lookup(name_clean)
+    results = web_search(
+        f"{hf['id']} AI model" if hf else f"{name_clean} AI model context window coding behavior"
+    )
+    evidence = " ".join(r["snippet"] for r in results)
+    if hf:
+        evidence += " " + " ".join(hf["tags"]) + " " + (hf["pipeline"] or "")
+    archetype = classify_unknown(name_clean, evidence, " ".join(hf["tags"]) if hf else "")
     phrase = ARCHETYPE_PHRASE.get(archetype, "a general-purpose model")
-    if results:
+
+    if hf and results:
         behavior = (
-            f"Not in the built-in knowledge base. Based on the name, this looks "
-            f"like {phrase}. Check the linked sources below before trusting "
-            f"the details."
+            f"Not in the built-in knowledge base, but found on Hugging Face "
+            f"as {hf['id']} ({hf['downloads']:,} downloads, {hf['likes']} likes) "
+            f"plus {len(results)} web results below. Treated as {phrase} for "
+            f"prompt tuning — verify specifics on the linked pages."
+        )
+    elif hf:
+        behavior = (
+            f"Not in the built-in knowledge base, but found on Hugging Face "
+            f"as {hf['id']} ({hf['downloads']:,} downloads, {hf['likes']} likes). "
+            f"Treated as {phrase} for prompt tuning — verify specifics on the "
+            f"model page below."
+        )
+    elif results:
+        behavior = (
+            f"Not in the built-in knowledge base and no confident Hugging Face "
+            f"match. Based on the name, this looks like {phrase}. Check the "
+            f"linked sources below before trusting the details."
         )
     else:
         behavior = (
-            f"Not in the built-in knowledge base, and live web search found "
-            f"nothing usable right now (offline, or the model is very new). "
-            f"Based on the name alone it's treated as {phrase} — the prompt "
-            f"tuning below still applies."
+            f"Not in the built-in knowledge base, and neither Hugging Face nor "
+            f"live web search found a confident match right now (offline, "
+            f"private, very new, or not a real model name). Based on the name "
+            f"alone it's treated as {phrase} — the prompt tuning below still "
+            f"applies."
         )
-    return jsonify(
-        {
-            "source": "web-search",
-            "model": {
-                "name": name_clean,
-                "vendor": "unknown",
-                "archetype": archetype,
-                "behavior": behavior,
-                "context": "unknown",
-                "tips": GENERIC_TIPS.get(archetype, GENERIC_TIPS["standard"]),
-                "search": results,
-            },
-        }
-    )
+
+    entry = {
+        "name": name_clean,
+        "vendor": (hf["org"] if hf and hf["org"] else "unknown"),
+        "archetype": archetype,
+        "behavior": behavior,
+        "context": "unknown",
+        "released": hf["createdAt"] if hf else None,
+        "tips": GENERIC_TIPS.get(archetype, GENERIC_TIPS["standard"]),
+        "search": results,
+        "hf": hf,
+    }
+    if hf:
+        entry["origin"] = f"Hugging Face ({hf['org']})" if hf["org"] else "Hugging Face"
+        id_words = {w for w in hf["id"].lower().replace("/", "-").split("-") if w}
+        useful_tags = [
+            t for t in hf["tags"]
+            if not id_words.intersection(t.lower().replace("-", " ").split())
+        ]
+        entry["tunedFor"] = ", ".join(useful_tags[:5]) if useful_tags else None
+    return jsonify({"source": "web-search", "model": entry})
 
 
 @app.post("/api/optimize")
