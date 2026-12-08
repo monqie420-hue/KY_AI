@@ -17,6 +17,9 @@ import html
 import requests
 from flask import Flask, jsonify, request, send_from_directory
 
+from static_data import MODELS
+from trick_data import TRICKS
+
 app = Flask(__name__, static_folder="static", static_url_path="/static")
 
 UA = {"User-Agent": "Mozilla/5.0 (compatible; PromptTuner/1.0)"}
@@ -109,7 +112,6 @@ def index():
 @app.get("/api/model/<path:name>")
 def model_profile(name: str):
     name_clean = name.strip()
-    from static_data import MODELS  # tiny python mirror for server-side lookup
 
     entry = MODELS.get(name_clean.lower())
     if entry:
@@ -144,61 +146,110 @@ def optimize():
     archetype = data.get("archetype", "standard")
     output_mode = data.get("outputMode", "full")
     language = data.get("language", "")
-    return jsonify({"optimized": build_optimized(prompt, archetype, output_mode, language)})
+    result = build_optimized(prompt, archetype, output_mode, language)
+    return jsonify(result)
 
 
-def build_optimized(prompt: str, archetype: str, output_mode: str, language: str) -> str:
+MICROMANAGE_PATTERNS = [
+    re.compile(r"think\s+step[- ]by[- ]step[:,]?\s*", re.I),
+    re.compile(r"\bstep[- ]by[- ]step[:,]?\s*", re.I),
+    re.compile(r"\bfirst\s+outline,?\s+then\s+implement\b[:,]?\s*", re.I),
+    re.compile(r"\bdon'?t\s+be\s+lazy[:,]?\s*", re.I),
+]
+
+CODE_WORDS = ["implement", "function", "write", "code", "class", "endpoint", "api", "script",
+              "component", "refactor", "sql", "regex", "parse", "convert", "fix", "bug",
+              "error", "debug", "fails", "crash", "wrong", "broken", "algorithm",
+              "optimize", "handle", "validate", "test"]
+FACT_WORDS = ["who", "what", "when", "why", "history", "latest", "fact", "true", "source",
+              "according", "version", "release", "current", "compare", "research"]
+CRITERIA_WORDS = ["must", "should", "criteria", "requirement", "passing", "within", "limit", "constraint"]
+
+
+def analyze_prompt(prompt: str) -> dict:
+    text = f" {prompt.lower()} "
+    return {
+        "text": text,
+        "isCode": any(re.search(rf"\b{re.escape(w)}\b", text) for w in CODE_WORDS),
+        "isFactual": any(re.search(rf"\b{re.escape(w)}\b", text) for w in FACT_WORDS),
+        "isReport": bool(re.search(r"\b(report|analysis|analyz|compare|research|audit|summar|review|assess|evaluat)\b", text)),
+        "hasCriteria": any(re.search(rf"\b{re.escape(w)}\b", text) for w in CRITERIA_WORDS)
+        or bool(re.search(r"\bso that\b", text)),
+    }
+
+
+def select_tricks(flags: dict, archetype: str, output_mode: str) -> list[dict]:
+    selected = []
+    for t in TRICKS:
+        if archetype not in t.get("archetypes", []):
+            continue
+        if t.get("mode") and t["mode"] != output_mode:
+            continue
+        tr = t.get("triggers", {})
+        if tr.get("always"):
+            pass
+        elif tr.get("no_criteria") and not flags["hasCriteria"]:
+            pass
+        elif tr.get("any") and any(
+            re.search(rf"\b{re.escape(kw)}\b", flags["text"]) for kw in tr["any"]
+        ):
+            pass
+        else:
+            continue
+        selected.append(t)
+        if len(selected) >= 6:
+            break
+    return selected
+
+
+def build_optimized(prompt: str, archetype: str, output_mode: str, language: str) -> dict:
     prompt = prompt.strip()
     if not prompt:
-        return ""
+        return {"text": "", "tricks": []}
+    flags = analyze_prompt(prompt)
+    tricks = select_tricks(flags, archetype, output_mode)
+
+    effective = prompt
+    for t in tricks:
+        if t.get("type") == "strip":
+            for p in MICROMANAGE_PATTERNS:
+                effective = p.sub("", effective)
+            effective = effective.strip() or prompt
+
+    rules = [t["text"] for t in tricks if t.get("text")]
     lang = language.strip()
-    lang_note = f" in {lang}" if lang else ""
-    if archetype == "reasoning":
-        boundary = (
-            "Deliver complete, copy-pasteable code with no placeholders."
-            if output_mode == "full"
-            else "Return only the changed lines as a minimal diff."
-        )
-        return (
-            f"Goal: {prompt}\n\n"
-            f"Constraints:\n"
-            f"- Language: {lang if lang else 'your choice, state it'}\n"
-            f"- Plan your own steps before writing code; do not ask me for intermediate confirmation.\n"
-            f"- Prefer simple, readable solutions over clever ones; note any edge cases you deliberately skip.\n\n"
-            f"Definition of done: {boundary}"
-        )
+
     if archetype == "ide":
-        return (
-            f"{prompt}{f' ({lang})' if lang else ''} // implement this for the current file/scope only, "
-            + ("return complete code" if output_mode == "full" else "return only changed lines")
+        short = effective
+        if len(short) > 160:
+            cut = short.rfind(" ", 0, 157)
+            short = short[: cut if cut > 0 else 157].rstrip() + "\u2026"
+        inline = " ".join(rules) if rules else (
+            "return complete code." if output_mode == "full" else "return only changed lines."
         )
-    if archetype == "code":
-        boundary = (
-            "Output one complete, runnable code block with no omissions."
-            if output_mode == "full"
-            else "Output only the changed lines as a diff."
+        text = f"{short}{f' ({lang})' if lang else ''} - current file only. {inline}"
+    elif archetype == "reasoning":
+        text = (
+            f"Goal: {effective}\n\n"
+            "Constraints:\n"
+            f"- Language: {lang if lang else 'your choice, state it'}\n"
+            "- Plan your own steps; no intermediate confirmation needed.\n"
+            + "\n".join(f"- {r}" for r in rules)
         )
-        return (
-            f"Task: {prompt}\n\n"
-            f"Step 1: State the input/output contract (types, errors){f' for {lang}' if lang else ''}.\n"
-            f"Step 2: Write the code{lang_note}.\n"
-            f"Step 3: List edge cases handled.\n\n"
-            f"Format: {boundary}"
+    elif archetype == "code":
+        text = f"Task: {effective}{f' ({lang})' if lang else ''}\n\n" + "\n".join(f"- {r}" for r in rules)
+    else:
+        text = (
+            f"You are a senior {lang + ' ' if lang else ''}software engineer. Task: {effective}\n\n"
+            "1. Briefly outline the structure you will create.\n"
+            "2. Implement it, one module at a time.\n\n"
+            "Hardening rules:\n"
+            + "\n".join(f"- {r}" for r in rules)
         )
-    boundary = (
-        "Provide the complete final code, ready to copy-paste, with no placeholders like '// rest unchanged'."
-        if output_mode == "full"
-        else "Show only the changed lines, as a unified diff or clearly marked snippets."
-    )
-    role = f"You are a senior {lang} engineer." if lang else "You are a senior software engineer."
-    return (
-        f"{role} Task: {prompt}\n\n"
-        f"Follow these steps exactly:\n"
-        f"1. Briefly outline the file/function structure you will create.\n"
-        f"2. Implement it, one module at a time.\n"
-        f"3. List edge cases and how you handled them.\n\n"
-        f"Output rules: {boundary} Keep explanations under 5 sentences."
-    )
+    return {
+        "text": text,
+        "tricks": [{"title": t["title"], "why": t["why"]} for t in tricks],
+    }
 
 
 if __name__ == "__main__":
