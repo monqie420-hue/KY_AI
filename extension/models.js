@@ -35,7 +35,8 @@ const MODELS = {
     "tunedFor": "Speed-optimized general chat: instruction following, multimodal assistants, real-time voice/vision",
     "pricingIn": 2.5,
     "pricingOut": 10.0,
-    "pricingUnit": "USD per 1M tokens (list price, approx)"
+    "pricingUnit": "USD per 1M tokens (list price, approx)",
+    "released": "May 2024"
   },
   "gpt-4.1": {
     "name": "GPT-4.1",
@@ -70,7 +71,8 @@ const MODELS = {
     "tunedFor": "Long-context coding and instruction precision; API-first, tuned for developers rather than chat",
     "pricingIn": 2.0,
     "pricingOut": 8.0,
-    "pricingUnit": "USD per 1M tokens (list price, approx)"
+    "pricingUnit": "USD per 1M tokens (list price, approx)",
+    "released": "April 2025"
   },
   "o1": {
     "name": "o1",
@@ -107,7 +109,8 @@ const MODELS = {
     "tunedFor": "Deep chain-of-thought reasoning via reinforcement learning: math, science, competitive programming, hard debugging",
     "pricingIn": 15.0,
     "pricingOut": 60.0,
-    "pricingUnit": "USD per 1M tokens (list price, approx)"
+    "pricingUnit": "USD per 1M tokens (list price, approx)",
+    "released": "December 2024"
   },
   "o3-mini": {
     "name": "o3-mini",
@@ -141,7 +144,8 @@ const MODELS = {
     "tunedFor": "Cost-efficient reasoning with adjustable effort; STEM and logic tasks",
     "pricingIn": 1.1,
     "pricingOut": 4.4,
-    "pricingUnit": "USD per 1M tokens (list price, approx)"
+    "pricingUnit": "USD per 1M tokens (list price, approx)",
+    "released": "January 2025"
   },
   "gpt-5": {
     "name": "GPT-5",
@@ -175,7 +179,8 @@ const MODELS = {
     "tunedFor": "Hybrid routing between fast answers and deep reasoning; agentic tool use",
     "pricingIn": 1.25,
     "pricingOut": 10.0,
-    "pricingUnit": "USD per 1M tokens (list price, approx)"
+    "pricingUnit": "USD per 1M tokens (list price, approx)",
+    "released": "August 2025"
   },
   "claude-3.5-sonnet": {
     "name": "Claude 3.5 Sonnet",
@@ -209,7 +214,8 @@ const MODELS = {
     "tunedFor": "Careful, low-verbosity coding and document work; structured instruction following",
     "pricingIn": 3.0,
     "pricingOut": 15.0,
-    "pricingUnit": "USD per 1M tokens (list price, approx)"
+    "pricingUnit": "USD per 1M tokens (list price, approx)",
+    "released": "June 2024"
   },
   "claude-sonnet-4": {
     "name": "Claude Sonnet 4",
@@ -242,7 +248,8 @@ const MODELS = {
     "tunedFor": "Multi-file agentic coding and long-horizon software tasks",
     "pricingIn": 3.0,
     "pricingOut": 15.0,
-    "pricingUnit": "USD per 1M tokens (list price, approx)"
+    "pricingUnit": "USD per 1M tokens (list price, approx)",
+    "released": "May 2025"
   },
   "claude-opus-4": {
     "name": "Claude Opus 4",
@@ -277,7 +284,8 @@ const MODELS = {
     "tunedFor": "Frontier extended-thinking reasoning for complex, ambiguous engineering problems",
     "pricingIn": 15.0,
     "pricingOut": 75.0,
-    "pricingUnit": "USD per 1M tokens (list price, approx)"
+    "pricingUnit": "USD per 1M tokens (list price, approx)",
+    "released": "May 2025"
   },
   "gemini-2.5-pro": {
     "name": "Gemini 2.5 Pro",
@@ -311,7 +319,8 @@ const MODELS = {
     "tunedFor": "Long-context multimodal analysis; controllable thinking budget for reasoning",
     "pricingIn": 1.25,
     "pricingOut": 10.0,
-    "pricingUnit": "USD per 1M tokens (list price, approx)"
+    "pricingUnit": "USD per 1M tokens (list price, approx)",
+    "released": "March 2025"
   },
   "gemini-2.5-flash": {
     "name": "Gemini 2.5 Flash",
@@ -345,7 +354,8 @@ const MODELS = {
     "tunedFor": "High-throughput, low-cost routine tasks with huge context",
     "pricingIn": 0.15,
     "pricingOut": 0.6,
-    "pricingUnit": "USD per 1M tokens (list price, approx)"
+    "pricingUnit": "USD per 1M tokens (list price, approx)",
+    "released": "March 2025"
   },
   "deepseek-r1": {
     "name": "DeepSeek R1",
@@ -380,7 +390,8 @@ const MODELS = {
     "tunedFor": "Open reasoning via RL-trained visible chain of thought; math and algorithms",
     "pricingIn": 0.55,
     "pricingOut": 2.19,
-    "pricingUnit": "USD per 1M tokens (list price, approx)"
+    "pricingUnit": "USD per 1M tokens (list price, approx)",
+    "released": "January 2025"
   },
   "deepseek-v3": {
     "name": "DeepSeek V3",
@@ -414,7 +425,8 @@ const MODELS = {
     "tunedFor": "Cost-efficient general-purpose language tasks; Mixture-of-Experts architecture",
     "pricingIn": 0.27,
     "pricingOut": 1.1,
-    "pricingUnit": "USD per 1M tokens (list price, approx)"
+    "pricingUnit": "USD per 1M tokens (list price, approx)",
+    "released": "December 2024"
   },
   "llama-4": {
     "name": "Llama 4",
@@ -448,7 +460,8 @@ const MODELS = {
     "tunedFor": "Open-weights foundation family: multilingual, multimodal, extreme context via interleaved RoPE",
     "pricingIn": 0.3,
     "pricingOut": 0.9,
-    "pricingUnit": "USD per 1M tokens (list price, approx)"
+    "pricingUnit": "USD per 1M tokens (list price, approx)",
+    "released": "April 2025"
   },
   "codestral": {
     "name": "Codestral",
@@ -482,7 +495,8 @@ const MODELS = {
     "tunedFor": "Fill-in-the-middle code completion across 80+ languages; low-latency IDE serving",
     "pricingIn": 0.3,
     "pricingOut": 0.9,
-    "pricingUnit": "USD per 1M tokens (list price, approx)"
+    "pricingUnit": "USD per 1M tokens (list price, approx)",
+    "released": "May 2024"
   },
   "mistral-large": {
     "name": "Mistral Large",
@@ -515,7 +529,8 @@ const MODELS = {
     "tunedFor": "Concise, instruction-faithful general assistant; European data residency options",
     "pricingIn": 2.0,
     "pricingOut": 6.0,
-    "pricingUnit": "USD per 1M tokens (list price, approx)"
+    "pricingUnit": "USD per 1M tokens (list price, approx)",
+    "released": "February 2024"
   },
   "qwen-2.5-coder": {
     "name": "Qwen 2.5 Coder",
@@ -549,7 +564,8 @@ const MODELS = {
     "tunedFor": "Code generation and repo-level understanding in sizes from 0.5B to 32B",
     "pricingIn": 0.3,
     "pricingOut": 1.2,
-    "pricingUnit": "USD per 1M tokens (list price, approx)"
+    "pricingUnit": "USD per 1M tokens (list price, approx)",
+    "released": "November 2024"
   },
   "github-copilot": {
     "name": "GitHub Copilot (IDE)",
@@ -585,7 +601,8 @@ const MODELS = {
     "tunedFor": "Inline editor completions from local file context; short, local suggestions",
     "pricingIn": null,
     "pricingOut": null,
-    "pricingUnit": "subscription-based"
+    "pricingUnit": "subscription-based",
+    "released": "June 2021 (GA)"
   },
   "cursor": {
     "name": "Cursor (IDE agent)",
@@ -620,7 +637,8 @@ const MODELS = {
     "tunedFor": "Agent-style IDE editing with repo-aware retrieval and multi-file diffs",
     "pricingIn": null,
     "pricingOut": null,
-    "pricingUnit": "subscription-based"
+    "pricingUnit": "subscription-based",
+    "released": "2023"
   },
   "grok-4": {
     "name": "Grok 4",
@@ -654,7 +672,8 @@ const MODELS = {
     "tunedFor": "Reasoning-first responses with tool use and realtime X/Twitter data",
     "pricingIn": 3.0,
     "pricingOut": 15.0,
-    "pricingUnit": "USD per 1M tokens (list price, approx)"
+    "pricingUnit": "USD per 1M tokens (list price, approx)",
+    "released": "July 2025"
   },
   "command-r-plus": {
     "name": "Command R+",
@@ -688,6 +707,7 @@ const MODELS = {
     "tunedFor": "Retrieval-augmented generation, inline citations, and tool/API orchestration for enterprises",
     "pricingIn": 2.5,
     "pricingOut": 10.0,
-    "pricingUnit": "USD per 1M tokens (list price, approx)"
+    "pricingUnit": "USD per 1M tokens (list price, approx)",
+    "released": "April 2024"
   }
 };

@@ -1,4 +1,4 @@
-# Prompt Tuner — Model Behavior & Prompt Optimizer
+# KY_AI — Prompt Tuner
 
 A small web app that answers three questions:
 

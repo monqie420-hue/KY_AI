@@ -155,14 +155,39 @@ function fillText(id, value) {
   el.closest(".info-cell").classList.toggle("hidden", !value);
 }
 
+function plainEnglish(m) {
+  const type = (ARCHETYPE_LABEL[m.archetype] || "AI model")
+    .toLowerCase()
+    .replace(/\bide\b/g, "IDE")
+    .replace(/\bai\b/g, "AI");
+  const parts = [];
+  parts.push(
+    `${m.name} is ${m.vendor ? m.vendor + "'s" : "a"} ${type}, released ${m.released || "at an unknown date"}.`
+  );
+  if (m.tunedFor) parts.push(`It was built/tuned for: ${m.tunedFor.toLowerCase().replace(/\.$/, "")}.`);
+  if (m.bestFor) parts.push(`In practice, pick it when you need ${m.bestFor.toLowerCase().replace(/\.$/, "")}.`);
+  if (m.weaknesses && m.weaknesses.length) {
+    parts.push(`Main thing to watch: ${m.weaknesses[0].toLowerCase().replace(/\.$/, "")}.`);
+  }
+  if (m.pricingIn) {
+    parts.push(`Costs about $${m.pricingIn}/$${m.pricingOut} per million tokens in/out.`);
+  } else if (m.pricingUnit) {
+    parts.push(`Priced as a ${m.pricingUnit.replace("-based", "")}.`);
+  }
+  return parts.join(" ");
+}
+
 function showBehavior(entry, source) {
   $("behavior").classList.remove("hidden");
   $("model-name").textContent = entry.name;
   $("model-vendor").textContent = entry.vendor || "unknown vendor";
   $("model-archetype").textContent = ARCHETYPE_LABEL[entry.archetype] || entry.archetype;
+  $("model-released").textContent = entry.released ? `Released ${entry.released}` : null;
+  $("model-released").classList.toggle("hidden", !entry.released);
   $("model-context").textContent = `Context: ${entry.context || "unknown"}`;
   $("model-source").textContent =
     source === "web-search" ? "via live web search" : "knowledge base";
+  $("model-plain").textContent = plainEnglish(entry);
   $("model-behavior").textContent = entry.behavior;
 
   fillText("m-origin", entry.origin || (entry.vendor ? `${entry.vendor}` : null));
