@@ -76,17 +76,24 @@ def web_search(query: str, max_results: int = 5) -> list[dict]:
 # --------------------------------------------------------------------------
 
 ARCHETYPE_HINTS = {
-    "reasoning": ["o1", "o3", "o4", "r1", "thinking", "reason", "chain", "qwq"],
+    "reasoning": ["thinking", "reason", "chain-of-thought", "qwq"],
     "code": ["code", "coder", "codestral", "devstral", "starcoder"],
-    "ide": ["copilot", "cursor", "autocomplete", "tabnine", "continue"],
+    "ide": ["copilot", "cursor", "autocomplete", "tabnine"],
 }
+
+SHORT_TOKENS = {"o1", "o3", "o4", "r1"}
 
 
 def classify_unknown(name: str, snippets: str) -> str:
+    name_blob = name.lower()
     blob = f"{name} {snippets}".lower()
     for archetype, hints in ARCHETYPE_HINTS.items():
-        if any(h in blob for h in hints):
-            return archetype
+        for hint in hints:
+            if re.search(rf"\b{re.escape(hint)}\b", blob):
+                return archetype
+    for token in sorted(SHORT_TOKENS):
+        if re.search(rf"\b{re.escape(token)}\b", name_blob):
+            return "reasoning"
     return "standard"
 
 
