@@ -19,12 +19,14 @@
 <div id="error-banner" class="error-banner hidden"></div>
 
 <main class="app">
-  <div class="col col-left">
+
+  <!-- ─── column 1: model search + info ─── -->
+  <div class="col col-models">
+    <p class="col-title">1️⃣ Model</p>
 
     <section class="card model-card">
-      <label for="model-input"><strong>1️⃣ Pick your AI model</strong> <span class="subtle">— type any name, or click a chip</span></label>
       <div class="row tight">
-        <input id="model-input" list="model-list" placeholder="e.g. o1, Claude 3.5 Sonnet, Cursor…" autocomplete="off" />
+        <input id="model-input" list="model-list" placeholder="Search any model name…" autocomplete="off" />
         <datalist id="model-list"></datalist>
         <button id="lookup-btn">🔍 Analyze</button>
         <button id="add-btn" class="primary-soft">+ Add</button>
@@ -58,7 +60,7 @@
       </details>
 
       <details class="deep-dive" id="deep-dive">
-        <summary>📋 Full details — behavior, strengths, pricing, speed…</summary>
+        <summary>📋 Full details — behavior, strengths, speed…</summary>
         <p id="model-behavior"></p>
 
         <div class="info-grid">
@@ -75,7 +77,6 @@
             <h4>Watch out for</h4><ul id="m-weaknesses"></ul>
           </div>
           <div class="info-cell"><h4>Best for</h4><p id="m-bestfor"></p></div>
-          <div class="info-cell"><h4>Pricing (approx.)</h4><p id="m-pricing"></p></div>
           <div class="info-cell"><h4>Speed</h4><p id="m-speed"></p></div>
           <div class="info-cell"><h4>Access</h4><p id="m-access"></p></div>
           <div class="info-cell"><h4>Agentic ability</h4><p id="m-agentic"></p></div>
@@ -84,15 +85,8 @@
         </div>
 
         <ul id="model-tips"></ul>
-        <p class="subtle disclaimer">Pricing and specs are approximate — verify on the vendor's page before purchasing.</p>
+        <p class="subtle disclaimer">Specs are approximate — verify on the vendor's page before purchasing.</p>
       </details>
-    </section>
-
-    <section id="compare" class="card compare-card hidden">
-      <h2>Head-to-head comparison</h2>
-      <div class="table-wrap">
-        <table id="compare-table"></table>
-      </div>
     </section>
 
     <section class="card extras">
@@ -125,14 +119,15 @@
         </div>
       </details>
     </section>
-
   </div>
 
-  <div class="col col-right">
+  <!-- ─── column 2: prompt input ─── -->
+  <div class="col col-prompt">
+    <p class="col-title">2️⃣ Your prompt</p>
 
     <section class="card prompt-card">
-      <label for="prompt-input"><strong>2️⃣ Paste your prompt</strong> <span class="subtle">— the one you were about to send</span></label>
-      <textarea id="prompt-input" rows="3" placeholder="Paste the prompt you were about to send…"></textarea>
+      <label for="prompt-input"><span class="subtle">Paste the prompt you were about to send to the model</span></label>
+      <textarea id="prompt-input" rows="8" placeholder="Paste the prompt you were about to send…"></textarea>
       <div class="row tight options">
         <label class="opt">Output:
           <select id="output-mode">
@@ -145,19 +140,34 @@
         </label>
       </div>
       <div class="row tight">
-        <button id="optimize-btn" class="primary">✨ Optimize + harden for selected models</button>
+        <button id="optimize-btn" class="primary">✨ Optimize + harden</button>
         <span class="status-line" id="form-status"></span>
       </div>
       <p class="subtle" id="optimize-hint">Tip: add 2+ models to also get a recommendation of which one fits your task best.</p>
     </section>
 
-    <section id="result" class="card result-card hidden">
-      <h2>Results</h2>
+    <section id="compare" class="card compare-card hidden">
+      <h2>⚖ Head-to-head comparison</h2>
+      <div class="table-wrap">
+        <table id="compare-table"></table>
+      </div>
+    </section>
+  </div>
+
+  <!-- ─── column 3: tuned output ─── -->
+  <div class="col col-output">
+    <p class="col-title">3️⃣ Tuned output</p>
+
+    <section id="result" class="card result-card">
+      <div id="result-empty" class="result-empty">
+        <p>Pick a model on the left, paste a prompt in the middle, then press <strong>✨ Optimize + harden</strong>.</p>
+        <p class="subtle">Your hardened prompt for each selected model appears here — with changes highlighted, a copy button, and a Markdown download.</p>
+      </div>
       <div id="recommendation" class="hidden"></div>
       <div id="results-list"></div>
     </section>
-
   </div>
+
 </main>
 
 <script src="/static/app.js"></script>

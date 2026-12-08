@@ -269,7 +269,6 @@ function showBehavior(entry, source) {
   fillList("m-strengths", entry.strengths);
   fillList("m-weaknesses", entry.weaknesses);
   fillText("m-bestfor", entry.bestFor);
-  fillText("m-pricing", entry.pricing);
   fillText("m-speed", entry.speed);
   fillText("m-access", entry.access);
   fillText("m-agentic", entry.agentic);
@@ -934,6 +933,8 @@ function optimize() {
   }
 
   $("result").classList.remove("hidden");
+  const empty = $("result-empty");
+  if (empty) empty.classList.add("hidden");
   renderLibrary();
   $("result").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
