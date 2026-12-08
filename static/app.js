@@ -308,12 +308,54 @@ function showBehavior(entry, source) {
   }
 }
 
+const RECENT_KEY = "pt-recent-models-v1";
+
+function loadRecent() {
+  try {
+    const r = JSON.parse(localStorage.getItem(RECENT_KEY));
+    return Array.isArray(r) ? r : [];
+  } catch {
+    return [];
+  }
+}
+
+function recordRecent(name) {
+  if (!name) return;
+  try {
+    const r = [name, ...loadRecent().filter((n) => n !== name)].slice(0, 3);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(r));
+  } catch {}
+  renderRecent();
+}
+
+function renderRecent() {
+  const wrap = $("recent-wrap");
+  const box = $("recent-chips");
+  if (!wrap || !box) return;
+  const recent = loadRecent();
+  wrap.classList.toggle("hidden", !recent.length);
+  box.innerHTML = "";
+  for (const name of recent) {
+    const chip = document.createElement("button");
+    chip.className = "chip";
+    chip.textContent = name;
+    chip.title = "Analyze + add to set";
+    chip.addEventListener("click", () => {
+      $("model-input").value = name;
+      lookup();
+      addToSelectedFromInput();
+    });
+    box.appendChild(chip);
+  }
+}
+
 async function lookup() {
   const query = $("model-input").value.trim();
   if (!query) return;
   const local = findModel(query);
   if (local) {
     showBehavior(local, "knowledge-base");
+    recordRecent(local.name);
     return;
   }
   $("model-name").textContent = query + " …";
@@ -323,6 +365,7 @@ async function lookup() {
     const res = await fetch(`/api/model/${encodeURIComponent(query)}`);
     const data = await res.json();
     showBehavior(data.model, data.source);
+    recordRecent(data.model.name || query);
   } catch {
     $("model-behavior").textContent =
       "Could not reach the search backend. Is the Flask server running?";
@@ -332,20 +375,38 @@ async function lookup() {
 /* ---------------- comparison ---------------- */
 
 const COMPARE_ROWS = [
-  ["From", (m) => m.origin || m.vendor],
-  ["Tuned for", (m) => m.tunedFor],
-  ["Type", (m) => ARCHETYPE_LABEL[m.archetype] || m.archetype],
-  ["Context", (m) => m.context],
-  ["Strengths", (m) => (m.strengths || []).join("; ")],
-  ["Weaknesses", (m) => (m.weaknesses || []).join("; ")],
-  ["Best for", (m) => m.bestFor],
-  ["Pricing (approx.)", (m) => m.pricing],
-  ["Speed", (m) => m.speed],
-  ["Access", (m) => m.access],
-  ["Agentic", (m) => m.agentic],
-  ["Multimodal", (m) => m.multimodal],
-  ["Try instead", (m) => m.alternatives],
+  ["From", (m) => m.origin || m.vendor, null],
+  ["Tuned for", (m) => m.tunedFor, null],
+  ["Type", (m) => ARCHETYPE_LABEL[m.archetype] || m.archetype, null],
+  ["Context", (m) => m.context, (a, b) => parseContext(a.context) - parseContext(b.context), "high"],
+  ["Strengths", (m) => (m.strengths || []).join("; "), null],
+  ["Weaknesses", (m) => (m.weaknesses || []).join("; "), null],
+  ["Best for", (m) => m.bestFor, null],
+  ["Pricing (approx.)", (m) => m.pricing, (a, b) => priceValue(a) - priceValue(b), "low"],  ["Speed", (m) => m.speed, null],
+  ["Access", (m) => m.access, null],
+  ["Agentic", (m) => m.agentic, null],
+  ["Multimodal", (m) => m.multimodal, null],
+  ["Try instead", (m) => m.alternatives, null],
 ];
+
+function parseContext(s) {
+  if (!s) return NaN;
+  const m = String(s).match(/([\d.]+)\s*([kKmMbB]+)/);
+  if (!m) return NaN;
+  const n = parseFloat(m[1]);
+  if (isNaN(n)) return NaN;
+  const unit = m[2].toLowerCase();
+  if (unit.startsWith("m")) return n * 1e6;
+  if (unit.startsWith("k")) return n * 1e3;
+  return n;
+}
+
+function priceValue(m) {
+  if (typeof m.pricingIn === "number" && typeof m.pricingOut === "number") {
+    return m.pricingIn + m.pricingOut;
+  }
+  return NaN;
+}
 
 function compare() {
   const entries = SELECTED.map((s) => s.entry).filter(Boolean);
@@ -363,17 +424,38 @@ function compare() {
   }
   table.appendChild(thead);
 
-  for (const [label, get] of COMPARE_ROWS) {
+  for (const [label, get, cmp, dir] of COMPARE_ROWS) {
     const tr = document.createElement("tr");
     const td0 = document.createElement("td");
     td0.className = "row-label";
     td0.textContent = label;
     tr.appendChild(td0);
-    for (const m of entries) {
+
+    let bestIdx = -1;
+    if (cmp && entries.length > 1) {
+      const scored = entries
+        .map((m, i) => [i, m])
+        .filter(([, m]) => !isNaN(cmp(m, m)));
+      if (scored.length > 1) {
+        scored.sort((x, y) =>
+          dir === "low"
+            ? cmp(x[1], y[1]) - cmp(y[1], x[1])
+            : cmp(y[1], x[1]) - cmp(x[1], y[1])
+        );
+        const [topI, topM] = scored[0];
+        const [, runnerM] = scored[1];
+        if (cmp(topM, runnerM) !== cmp(runnerM, topM)) {
+          bestIdx = topI;
+        }
+      }
+    }
+
+    entries.forEach((m, i) => {
       const td = document.createElement("td");
       td.textContent = get(m) || "—";
+      if (i === bestIdx) td.classList.add("best");
       tr.appendChild(td);
-    }
+    });
     table.appendChild(tr);
   }
   $("compare").classList.remove("hidden");
@@ -934,6 +1016,12 @@ function optimize() {
   $("result").classList.remove("hidden");
   const empty = $("result-empty");
   if (empty) empty.classList.add("hidden");
+  const viewRow = $("view-row");
+  if (viewRow) {
+    resultsList.classList.remove("ab");
+    $("ab-toggle").textContent = "⇔ Side-by-side";
+    viewRow.classList.toggle("hidden", usable.length < 2);
+  }
   renderLibrary();
   $("result").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
@@ -1015,6 +1103,13 @@ function wire() {
   });
   $("clear-btn").addEventListener("click", () => { SELECTED = []; renderSelected(); $("compare").classList.add("hidden"); });
   $("optimize-btn").addEventListener("click", optimize);
+  $("ab-toggle").addEventListener("click", () => {
+    const on = $("results-list").classList.toggle("ab");
+    $("ab-toggle").textContent = on ? "▤ Stacked" : "⇔ Side-by-side";
+  });
+  $("prompt-input").addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") optimize();
+  });
   $("lib-search").addEventListener("input", renderLibrary);
   $("lib-export").addEventListener("click", exportLibrary);
   $("lib-import").addEventListener("click", () => $("lib-import-file").click());
@@ -1026,6 +1121,7 @@ function wire() {
     if (confirm("Delete all saved prompts?")) saveLib([]);
   });
   renderLibrary();
+  renderRecent();
 }
 
 loadData().then(wire);

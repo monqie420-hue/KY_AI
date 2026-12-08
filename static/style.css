@@ -475,6 +475,40 @@ details[open] > summary { margin-bottom: .35rem; }
 .extras { padding: .45rem .8rem; }
 .extras details.deep-dive { margin-top: .35rem; }
 
+/* ---------- A/B view ---------- */
+
+#view-row { margin-bottom: .2rem; }
+#results-list.ab {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .8rem;
+  align-items: start;
+}
+#results-list.ab .model-result { margin-bottom: 0; }
+#results-list.ab .prompt-view { max-height: 9rem; font-size: .76rem; }
+
+/* ---------- comparison winner ---------- */
+
+#compare-table td.best {
+  border-color: var(--accent-2);
+  background: rgba(66, 211, 146, 0.08);
+}
+#compare-table td.best::before {
+  content: "● ";
+  color: var(--accent-2);
+}
+
+/* ---------- recent models ---------- */
+
+.recent-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+  margin-top: .55rem;
+}
+.recent-wrap.hidden { display: none; }
+.recent-wrap .chips { margin-top: 0; }
+
 /* ---------- misc ---------- */
 
 .error-banner {

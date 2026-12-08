@@ -31,6 +31,10 @@
         <button id="lookup-btn">🔍 Analyze</button>
         <button id="add-btn" class="primary-soft">+ Add</button>
       </div>
+      <div id="recent-wrap" class="hidden recent-wrap">
+        <span class="subtle">Recent:</span>
+        <div id="recent-chips" class="chips"></div>
+      </div>
       <div id="chips" class="chips"></div>
       <div id="selected-wrap" class="hidden">
         <h3>Selected <span class="subtle">(click to remove)</span></h3>
@@ -143,7 +147,7 @@
         <button id="optimize-btn" class="primary">✨ Optimize + harden</button>
         <span class="status-line" id="form-status"></span>
       </div>
-      <p class="subtle" id="optimize-hint">Tip: add 2+ models to also get a recommendation of which one fits your task best.</p>
+      <p class="subtle" id="optimize-hint">Tip: press Ctrl+Enter to optimize • add 2+ models for a recommendation of which one fits best.</p>
     </section>
   </div>
 
@@ -155,6 +159,10 @@
       <div id="result-empty" class="result-empty">
         <p>Pick a model on the left, paste a prompt in the middle, then press <strong>✨ Optimize + harden</strong>.</p>
         <p class="subtle">Your hardened prompt for each selected model appears here — with changes highlighted, a copy button, and a Markdown download.</p>
+      </div>
+      <div class="row tight hidden" id="view-row">
+        <button id="ab-toggle">⇔ Side-by-side</button>
+        <span class="subtle">compare two tuned prompts at once</span>
       </div>
       <div id="recommendation" class="hidden"></div>
       <div id="results-list"></div>
