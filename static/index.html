@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Prompt Tuner — Model Behavior & Prompt Optimizer</title>
+<link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+<header>
+  <h1>🛠️ Prompt Tuner</h1>
+  <p>Pick an AI model to see how it behaves — then paste your prompt and get a version tuned for that model.</p>
+</header>
+
+<main>
+  <section class="card">
+    <label for="model-input"><strong>1. Model</strong></label>
+    <div class="row">
+      <input id="model-input" list="model-list" placeholder="e.g. o1, Claude 3.5 Sonnet, Cursor, DeepSeek R1…" autocomplete="off" />
+      <datalist id="model-list"></datalist>
+      <button id="lookup-btn">Analyze</button>
+    </div>
+    <div id="chips" class="chips"></div>
+  </section>
+
+  <section id="behavior" class="card hidden">
+    <h2 id="model-name"></h2>
+    <div class="meta">
+      <span id="model-vendor" class="tag"></span>
+      <span id="model-archetype" class="tag accent"></span>
+      <span id="model-context" class="tag"></span>
+      <span id="model-source" class="tag subtle"></span>
+    </div>
+    <p id="model-behavior"></p>
+    <ul id="model-tips"></ul>
+    <details id="search-details" class="hidden">
+      <summary>Live web results</summary>
+      <ul id="search-results"></ul>
+    </details>
+  </section>
+
+  <section class="card">
+    <label for="prompt-input"><strong>2. Your prompt</strong></label>
+    <textarea id="prompt-input" rows="5" placeholder="Paste the prompt you were about to send…"></textarea>
+    <div class="row options">
+      <label class="opt">Output:
+        <select id="output-mode">
+          <option value="full">Complete code (no placeholders)</option>
+          <option value="diff">Only changed lines / diff</option>
+        </select>
+      </label>
+      <label class="opt">Language:
+        <input id="language" placeholder="e.g. Python (optional)" />
+      </label>
+    </div>
+    <button id="optimize-btn" class="primary">Optimize for this model</button>
+  </section>
+
+  <section id="result" class="card hidden">
+    <h2>Tuned prompt</h2>
+    <pre id="optimized-output"></pre>
+    <div class="row">
+      <button id="copy-btn">Copy</button>
+      <span id="copy-msg" class="subtle"></span>
+    </div>
+    <div id="why" class="why"></div>
+  </section>
+
+  <section class="card examples">
+    <h2>What changes per model type?</h2>
+    <div class="grid">
+      <div><h3>Standard models</h3><p>Explicit numbered steps, strict formatting rules, stated output boundaries.</p></div>
+      <div><h3>Reasoning models</h3><p>Goal + constraints + definition of done. No “think step by step”, no procedural scripts.</p></div>
+      <div><h3>Code specialists</h3><p>Input/output contracts, error behavior, edge-case checklists.</p></div>
+      <div><h3>IDE tools</h3><p>Short, local, tied to the current file. Scope limits instead of pasted context.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer>Prompt Tuner — knowledge base of major models + live web-search fallback for anything else.</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
