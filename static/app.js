@@ -31,6 +31,21 @@ const MICROMANAGE_PATTERNS = [/think\s+step[- ]by[- ]step[:,]?\s*/gi, /\bstep[- 
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+function showFatal(message) {
+  const banner = $("error-banner");
+  if (!banner) { console.error(message); return; }
+  banner.textContent = "⚠️ " + message;
+  banner.classList.remove("hidden");
+}
+window.addEventListener("error", (e) => showFatal("Script error: " + e.message));
+window.addEventListener("unhandledrejection", (e) => showFatal("Async error: " + e.reason));
+
+function setStatus(msg) {
+  const el = $("form-status");
+  if (el) el.textContent = msg;
+  setTimeout(() => { if (el && el.textContent === msg) el.textContent = ""; }, 4000);
+}
+
 /* ---------------- data loading ---------------- */
 
 function modelEntries() {
@@ -38,30 +53,34 @@ function modelEntries() {
 }
 
 async function loadData() {
-  const [m, t] = await Promise.all([
-    fetch("/static/models.json").then((r) => r.json()),
-    fetch("/static/tricks.json").then((r) => r.json()),
-  ]);
-  DATA_META = m._meta || {};
-  MODELS = m;
-  TRICKS = t.tricks;
+  try {
+    const [m, t] = await Promise.all([
+      fetch("/static/models.json").then((r) => r.json()),
+      fetch("/static/tricks.json").then((r) => r.json()),
+    ]);
+    DATA_META = m._meta || {};
+    MODELS = m;
+    TRICKS = t.tricks;
 
-  const list = $("model-list");
-  const chips = $("chips");
-  for (const m of modelEntries()) {
-    const opt = document.createElement("option");
-    opt.value = m.name;
-    list.appendChild(opt);
+    const list = $("model-list");
+    const chips = $("chips");
+    for (const m of modelEntries()) {
+      const opt = document.createElement("option");
+      opt.value = m.name;
+      list.appendChild(opt);
 
-    const chip = document.createElement("button");
-    chip.className = "chip";
-    chip.dataset.key = m.name;
-    chip.textContent = m.name;
-    chip.title = "Click to add/remove from the selected set";
-    chip.addEventListener("click", () => toggleSelected(m.name, m));
-    chips.appendChild(chip);
+      const chip = document.createElement("button");
+      chip.className = "chip";
+      chip.dataset.key = m.name;
+      chip.textContent = m.name;
+      chip.title = "Click to add/remove from the selected set";
+      chip.addEventListener("click", () => toggleSelected(m.name, m));
+      chips.appendChild(chip);
+    }
+    showDataAge();
+  } catch (err) {
+    showFatal("Could not load model data (models.json / tricks.json). Is the server running? Details: " + err.message);
   }
-  showDataAge();
 }
 
 function findModel(query) {
@@ -712,9 +731,17 @@ function importLibrary(file) {
 
 function optimize() {
   const prompt = $("prompt-input").value.trim();
-  if (!prompt) { $("prompt-input").focus(); return; }
+  if (!prompt) {
+    setStatus("Paste a prompt in step 2 first ↓");
+    $("prompt-input").focus();
+    return;
+  }
   if (!SELECTED.length) addToSelectedFromInput();
-  if (!SELECTED.length) { $("model-input").focus(); return; }
+  if (!SELECTED.length) {
+    setStatus("Type a model name in step 1 (or click a popular model chip) first ↑");
+    $("model-input").focus();
+    return;
+  }
 
   const outputMode = $("output-mode").value;
   const language = $("language").value;

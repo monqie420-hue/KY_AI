@@ -14,16 +14,18 @@
 </header>
 
 <main>
+  <div id="error-banner" class="error-banner hidden"></div>
   <div id="data-age" class="data-age subtle hidden"></div>
 
   <section class="card">
-    <label for="model-input"><strong>1. Models</strong></label>
+    <label for="model-input"><strong>1️⃣ Pick your AI model</strong> <span class="subtle">— type any model name, then Analyze; click chips below to build a set</span></label>
     <div class="row">
       <input id="model-input" list="model-list" placeholder="e.g. o1, Claude 3.5 Sonnet, Cursor, DeepSeek R1…" autocomplete="off" />
       <datalist id="model-list"></datalist>
-      <button id="lookup-btn">Analyze info</button>
+      <button id="lookup-btn">🔍 Analyze info</button>
       <button id="add-btn" class="primary-soft">+ Add to set</button>
     </div>
+    <p class="subtle" id="chips-label">Popular models — click to add to / remove from your set:</p>
     <div id="chips" class="chips"></div>
     <div id="selected-wrap" class="hidden">
       <h3>Selected set <span class="subtle">(click to remove)</span></h3>
@@ -85,7 +87,7 @@
   </section>
 
   <section class="card">
-    <label for="prompt-input"><strong>2. Your prompt</strong></label>
+    <label for="prompt-input"><strong>2️⃣ Paste your prompt</strong> <span class="subtle">— the one you were about to send to the model</span></label>
     <textarea id="prompt-input" rows="5" placeholder="Paste the prompt you were about to send…"></textarea>
     <div class="row options">
       <label class="opt">Output:
@@ -98,7 +100,8 @@
         <input id="language" placeholder="e.g. Python (optional)" />
       </label>
     </div>
-    <button id="optimize-btn" class="primary">Optimize + harden for selected models</button>
+    <button id="optimize-btn" class="primary">✨ Optimize + harden for selected models</button>
+    <p class="status-line" id="form-status"></p>
     <p class="subtle" id="optimize-hint">Tip: add 2+ models to also get a recommendation of which one fits your task best.</p>
   </section>
 

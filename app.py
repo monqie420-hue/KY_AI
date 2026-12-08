@@ -21,8 +21,32 @@ from static_data import MODELS
 from trick_data import TRICKS
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0  # never serve stale JS/CSS
 
 UA = {"User-Agent": "Mozilla/5.0 (compatible; PromptTuner/1.0)"}
+
+GENERIC_TIPS = {
+    "standard": [
+        "Give explicit numbered steps and strict output rules.",
+        "State whether you want complete code or only the changed lines.",
+        "Break big tasks into one function per message.",
+    ],
+    "reasoning": [
+        "Give the goal and constraints — the model plans its own steps.",
+        "Don't write 'think step by step'; it plans internally.",
+        "Save it for hard logic, planning, and debugging.",
+    ],
+    "code": [
+        "State the input/output contract (types, errors) up front.",
+        "Ask for an edge-case checklist — these models comply well.",
+        "Keep prompts local to the code being written.",
+    ],
+    "ide": [
+        "Keep prompts short and tied to the current file.",
+        "Open files with the naming/style patterns you want copied.",
+        "Scope limits ('only this route') beat long explanations.",
+    ],
+}
 
 
 # --------------------------------------------------------------------------
@@ -87,17 +111,26 @@ ARCHETYPE_HINTS = {
 SHORT_TOKENS = {"o1", "o3", "o4", "r1"}
 
 
-def classify_unknown(name: str, snippets: str) -> str:
+def classify_unknown(name: str, snippets: str = "") -> str:
+    # Classify from the model name only: generic AI search snippets mention
+    # words like "cursor"/"autocomplete" far too often to be reliable signals.
     name_blob = name.lower()
-    blob = f"{name} {snippets}".lower()
     for archetype, hints in ARCHETYPE_HINTS.items():
         for hint in hints:
-            if re.search(rf"\b{re.escape(hint)}\b", blob):
+            if re.search(rf"\b{re.escape(hint)}\b", name_blob):
                 return archetype
     for token in sorted(SHORT_TOKENS):
         if re.search(rf"\b{re.escape(token)}\b", name_blob):
             return "reasoning"
     return "standard"
+
+
+ARCHETYPE_PHRASE = {
+    "standard": "a general-purpose (standard) model",
+    "reasoning": "a reasoning model",
+    "code": "a code-specialist model",
+    "ide": "an IDE tool",
+}
 
 
 # --------------------------------------------------------------------------
@@ -120,6 +153,20 @@ def model_profile(name: str):
     results = web_search(f"{name_clean} AI model context window coding behavior")
     snippets = " ".join(r["snippet"] for r in results)
     archetype = classify_unknown(name_clean, snippets)
+    phrase = ARCHETYPE_PHRASE.get(archetype, "a general-purpose model")
+    if results:
+        behavior = (
+            f"Not in the built-in knowledge base. Based on the name, this looks "
+            f"like {phrase}. Check the linked sources below before trusting "
+            f"the details."
+        )
+    else:
+        behavior = (
+            f"Not in the built-in knowledge base, and live web search found "
+            f"nothing usable right now (offline, or the model is very new). "
+            f"Based on the name alone it's treated as {phrase} — the prompt "
+            f"tuning below still applies."
+        )
     return jsonify(
         {
             "source": "web-search",
@@ -127,12 +174,9 @@ def model_profile(name: str):
                 "name": name_clean,
                 "vendor": "unknown",
                 "archetype": archetype,
-                "behavior": (
-                    "Not in the built-in knowledge base. Classified as "
-                    f"'{archetype}' from live web results; verify details below."
-                ),
+                "behavior": behavior,
                 "context": "unknown",
-                "tips": [],
+                "tips": GENERIC_TIPS.get(archetype, GENERIC_TIPS["standard"]),
                 "search": results,
             },
         }
