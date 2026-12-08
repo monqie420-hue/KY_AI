@@ -145,13 +145,6 @@
       </div>
       <p class="subtle" id="optimize-hint">Tip: add 2+ models to also get a recommendation of which one fits your task best.</p>
     </section>
-
-    <section id="compare" class="card compare-card hidden">
-      <h2>⚖ Head-to-head comparison</h2>
-      <div class="table-wrap">
-        <table id="compare-table"></table>
-      </div>
-    </section>
   </div>
 
   <!-- ─── column 3: tuned output ─── -->
@@ -169,6 +162,18 @@
   </div>
 
 </main>
+
+<div id="compare" class="modal hidden">
+  <div class="compare-panel card">
+    <div class="compare-head">
+      <h2>⚖ Head-to-head comparison</h2>
+      <button id="compare-close">✕ Close</button>
+    </div>
+    <div class="table-wrap">
+      <table id="compare-table"></table>
+    </div>
+  </div>
+</div>
 
 <script src="/static/app.js"></script>
 </body>

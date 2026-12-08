@@ -112,21 +112,18 @@ main.app {
 .card h2 { margin: 0 0 .5rem; font-size: 1rem; }
 label { display: block; margin-bottom: .4rem; font-size: .92rem; }
 
-/* column sizing: input cards fixed, info/compare/result cards flex + scroll */
+/* column sizing: input cards fixed, info/result cards flex + scroll */
 .model-card, .prompt-card, .extras { flex: none; }
 .info-card { flex: 1 1 auto; overflow-y: auto; }
-.compare-card { flex: 1 1 auto; overflow-y: auto; min-height: 0; }
 .result-card { flex: 1 1 auto; overflow-y: auto; }
 
 /* thin scrollbars inside panels */
 .info-card::-webkit-scrollbar,
 .result-card::-webkit-scrollbar,
-.compare-card::-webkit-scrollbar,
 #chips::-webkit-scrollbar,
 .prompt-view::-webkit-scrollbar { width: 8px; }
 .info-card::-webkit-scrollbar-thumb,
 .result-card::-webkit-scrollbar-thumb,
-.compare-card::-webkit-scrollbar-thumb,
 #chips::-webkit-scrollbar-thumb,
 .prompt-view::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
 
@@ -260,9 +257,40 @@ button.primary-soft:hover { background: rgba(108, 140, 255, 0.3); }
 
 .disclaimer { margin-top: .6rem; font-size: .72rem; }
 
-/* ---------- comparison table ---------- */
+/* ---------- comparison modal ---------- */
 
-.table-wrap { overflow: auto; max-height: 100%; }
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(8, 10, 16, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 3rem;
+}
+.modal.hidden { display: none; }
+
+.compare-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(1200px, 100%);
+  max-height: 100%;
+  padding: 1.1rem 1.3rem;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.55);
+}
+
+.compare-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: .6rem;
+}
+.compare-head h2 { margin: 0; }
+
+.table-wrap { overflow: auto; min-height: 0; }
 
 #compare-table {
   border-collapse: collapse;
@@ -476,8 +504,9 @@ details[open] > summary { margin-bottom: .35rem; }
   body { overflow: auto; height: auto; min-height: 100%; }
   main.app { grid-template-columns: 1fr 1fr; }
   .col-output { grid-column: 1 / -1; }
-  .info-card, .result-card, .compare-card { overflow: visible; max-height: none; flex: none; }
+  .info-card, .result-card { overflow: visible; max-height: none; flex: none; }
   header .tagline { display: none; }
+  .modal { padding: 1.25rem; }
 }
 
 @media (max-width: 860px) {

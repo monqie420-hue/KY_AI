@@ -377,7 +377,6 @@ function compare() {
     table.appendChild(tr);
   }
   $("compare").classList.remove("hidden");
-  $("compare").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 /* ---------------- prompt analysis + tricks ---------------- */
@@ -1007,6 +1006,13 @@ function wire() {
     if (e.key === "Enter") { lookup(); addToSelectedFromInput(); }
   });
   $("compare-btn").addEventListener("click", compare);
+  $("compare-close").addEventListener("click", () => $("compare").classList.add("hidden"));
+  $("compare").addEventListener("click", (e) => {
+    if (e.target === $("compare")) $("compare").classList.add("hidden");
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") $("compare").classList.add("hidden");
+  });
   $("clear-btn").addEventListener("click", () => { SELECTED = []; renderSelected(); $("compare").classList.add("hidden"); });
   $("optimize-btn").addEventListener("click", optimize);
   $("lib-search").addEventListener("input", renderLibrary);
