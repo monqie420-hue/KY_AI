@@ -841,7 +841,7 @@ function optimize() {
     grade.innerHTML = `<summary>Grade the model's response against these rules</summary>`;
     const gWrap = document.createElement("div");
     const gText = document.createElement("textarea");
-    gText.rows = 5;
+    gText.rows = 3;
     gText.placeholder = "Paste the response the model gave to this tuned prompt…";
     const gBtn = document.createElement("button");
     gBtn.textContent = "Grade response";
