@@ -142,6 +142,14 @@ def index():
     return send_from_directory("static", "index.html")
 
 
+@app.get("/api/data")
+def api_data():
+    """Model + tricks data served via the API so the frontend never depends
+    on static-file resolution (which can break on stale local checkouts)."""
+    from static_data import CANONICAL as _M, DATA_META
+    return jsonify({"models": {**_M, "_meta": DATA_META}, "tricks": {"tricks": TRICKS}})
+
+
 @app.get("/api/model/<path:name>")
 def model_profile(name: str):
     name_clean = name.strip()

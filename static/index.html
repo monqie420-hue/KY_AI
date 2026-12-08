@@ -47,9 +47,12 @@
       <span id="model-source" class="tag subtle"></span>
     </div>
     <div class="plain-english" id="model-plain"></div>
-    <p id="model-behavior"></p>
 
-    <div class="info-grid">
+    <details class="deep-dive" id="deep-dive">
+      <summary>📋 Full details — behavior, strengths, pricing, speed…</summary>
+      <p id="model-behavior"></p>
+
+      <div class="info-grid">
       <div class="info-cell" id="cell-origin">
         <h4>Where it's from</h4><p id="m-origin"></p>
       </div>
@@ -71,12 +74,13 @@
       <div class="info-cell"><h4>Try instead</h4><p id="m-alternatives"></p></div>
     </div>
 
-    <ul id="model-tips"></ul>
-    <details id="search-details" class="hidden">
-      <summary>Live web results</summary>
-      <ul id="search-results"></ul>
+      <ul id="model-tips"></ul>
+      <details id="search-details" class="hidden">
+        <summary>Live web results</summary>
+        <ul id="search-results"></ul>
+      </details>
+      <p class="subtle disclaimer">Pricing and specs are approximate list prices and can change — always verify on the vendor's page before purchasing.</p>
     </details>
-    <p class="subtle disclaimer">Pricing and specs are approximate list prices and can change — always verify on the vendor's page before purchasing.</p>
   </section>
 
   <section id="compare" class="card hidden">
@@ -112,7 +116,8 @@
   </section>
 
   <section class="card" id="library-card">
-    <h2>📚 Prompt library <span class="subtle">(stored locally in your browser)</span></h2>
+    <details class="deep-dive" id="library-details">
+      <summary>📚 Prompt library <span class="subtle">(stored locally in your browser)</span> — saved prompts, grades, export/import</summary>
     <div class="row">
       <input id="lib-search" placeholder="Search saved prompts…" />
       <button id="lib-export">Export</button>
@@ -122,10 +127,12 @@
     </div>
     <p id="lib-empty" class="subtle">Nothing saved yet — optimize a prompt, then use “Grade the model's response” → “Save prompt + grade to library”. Rate saved prompts 👍/👎 to build your own evidence base.</p>
     <div id="lib-list"></div>
+    </details>
   </section>
 
   <section class="card examples">
-    <h2>What changes per model type?</h2>
+    <details class="deep-dive">
+      <summary>📖 Cheat sheet — what changes per model type & the hardening tricks used</summary>
     <div class="grid">
       <div><h3>Standard models</h3><p>Explicit numbered steps, strict formatting rules, stated output boundaries.</p></div>
       <div><h3>Reasoning models</h3><p>Goal + constraints + definition of done. “Think step by step” is stripped out.</p></div>
@@ -139,6 +146,7 @@
       <div><h3>Self-verification</h3><p>The model must trace its code against test cases before answering.</p></div>
       <div><h3>Assumption surfacing</h3><p>Vague prompts get their hidden assumptions listed up front.</p></div>
     </div>
+    </details>
   </section>
 </main>
 

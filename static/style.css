@@ -18,7 +18,7 @@ body {
   line-height: 1.55;
 }
 
-header { text-align: center; padding: 2.5rem 1rem 1rem; }
+header { text-align: center; padding: 1.4rem 1rem .6rem; }
 header h1 {
   margin: 0 0 .3rem;
   font-size: 2.4rem;
@@ -362,6 +362,30 @@ h2.spaced { margin-top: 1.4rem; }
 
 details { margin-top: .8rem; }
 summary { cursor: pointer; color: var(--muted); }
+
+details.deep-dive {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: .6rem .9rem;
+  margin-top: .8rem;
+  background: rgba(12, 14, 20, 0.4);
+}
+details.deep-dive > summary {
+  color: var(--accent);
+  font-size: .92rem;
+  font-weight: 600;
+  user-select: none;
+}
+details.deep-dive[open] > summary { margin-bottom: .6rem; }
+details.deep-dive > summary::marker { color: var(--accent); }
+details.tricks-list > summary {
+  color: var(--accent);
+  font-size: .88rem;
+  font-weight: 600;
+  user-select: none;
+}
+details.tricks-list .why { margin-top: .7rem; font-size: .85rem; color: var(--muted); }
+details[open] > summary { margin-bottom: .4rem; }
 
 .hidden { display: none; }
 .subtle { color: var(--muted); font-size: .85rem; }

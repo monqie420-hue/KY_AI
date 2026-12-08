@@ -54,10 +54,22 @@ function modelEntries() {
 
 async function loadData() {
   try {
-    const [m, t] = await Promise.all([
-      fetch("/static/models.json").then((r) => r.json()),
-      fetch("/static/tricks.json").then((r) => r.json()),
-    ]);
+    let m, t;
+    try {
+      const d = await fetch("/api/data").then((r) => {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      });
+      m = d.models;
+      t = d.tricks;
+    } catch {
+      const [m2, t2] = await Promise.all([
+        fetch("/static/models.json").then((r) => r.json()),
+        fetch("/static/tricks.json").then((r) => r.json()),
+      ]);
+      m = m2;
+      t = t2;
+    }
     DATA_META = m._meta || {};
     MODELS = m;
     TRICKS = t.tricks;
@@ -79,7 +91,7 @@ async function loadData() {
     }
     showDataAge();
   } catch (err) {
-    showFatal("Could not load model data (models.json / tricks.json). Is the server running? Details: " + err.message);
+    showFatal("Could not load model data. Is the server running (python app.py) and did you git pull the latest code? Details: " + err.message);
   }
 }
 
@@ -170,8 +182,9 @@ function fillList(id, items) {
 
 function fillText(id, value) {
   const el = $(id);
-  el.textContent = value || "—";
-  el.closest(".info-cell").classList.toggle("hidden", !value);
+  const known = value && String(value).trim().toLowerCase() !== "unknown";
+  el.textContent = known ? value : "—";
+  el.closest(".info-cell").classList.toggle("hidden", !known);
 }
 
 function plainEnglish(m) {
@@ -203,13 +216,15 @@ function showBehavior(entry, source) {
   $("model-archetype").textContent = ARCHETYPE_LABEL[entry.archetype] || entry.archetype;
   $("model-released").textContent = entry.released ? `Released ${entry.released}` : null;
   $("model-released").classList.toggle("hidden", !entry.released);
-  $("model-context").textContent = `Context: ${entry.context || "unknown"}`;
+  $("model-context").textContent = entry.context ? `Context: ${entry.context}` : null;
+  $("model-context").classList.toggle("hidden", !entry.context);
   $("model-source").textContent =
     source === "web-search" ? "via live web search" : "knowledge base";
   $("model-plain").textContent = plainEnglish(entry);
   $("model-behavior").textContent = entry.behavior;
 
-  fillText("m-origin", entry.origin || (entry.vendor ? `${entry.vendor}` : null));
+  const origin = entry.origin || (entry.vendor && entry.vendor.toLowerCase() !== "unknown" ? entry.vendor : null);
+  fillText("m-origin", origin);
   fillText("m-tunedfor", entry.tunedFor);
   fillList("m-strengths", entry.strengths);
   fillList("m-weaknesses", entry.weaknesses);
@@ -859,9 +874,9 @@ function optimize() {
     grade.appendChild(gWrap);
     card.appendChild(grade);
 
-    const tl = document.createElement("div");
+    const tl = document.createElement("details");
     tl.className = "tricks-list";
-    tl.innerHTML = `<h4>Applied hardening tricks</h4>`;
+    tl.innerHTML = `<summary>Applied hardening tricks (${tricks.length})</summary>`;
     const ul = document.createElement("ul");
     for (const t of tricks) {
       const li = document.createElement("li");
@@ -869,12 +884,11 @@ function optimize() {
       ul.appendChild(li);
     }
     tl.appendChild(ul);
-    card.appendChild(tl);
-
     const why = document.createElement("div");
     why.className = "why";
     why.innerHTML = WHY[archetype] || WHY.standard;
-    card.appendChild(why);
+    tl.appendChild(why);
+    card.appendChild(tl);
 
     resultsList.appendChild(card);
   }
