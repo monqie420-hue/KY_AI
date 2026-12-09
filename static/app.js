@@ -233,6 +233,7 @@ function plainEnglish(m) {
 }
 
 function showBehavior(entry, source) {
+  stopSearchLadder();
   $("behavior").classList.remove("hidden");
   $("model-name").textContent = entry.name;
   const vendorKnown = entry.vendor && entry.vendor.toLowerCase() !== "unknown";
@@ -349,6 +350,39 @@ function renderRecent() {
   }
 }
 
+let LADDER_TIMERS = [];
+
+function stopSearchLadder() {
+  LADDER_TIMERS.forEach((t) => {
+    try { clearTimeout(t); } catch {}
+  });
+  LADDER_TIMERS = [];
+  const el = $("search-status");
+  if (el) {
+    el.classList.add("hidden");
+    el.textContent = "";
+  }
+}
+
+function searchLadder() {
+  stopSearchLadder();
+  const el = $("search-status");
+  if (!el) return;
+  const steps = [
+    ["Checking knowledge base…", 0],
+    ["Asking Hugging Face…", 900],
+    ["Searching the web…", 2600],
+  ];
+  for (const [text, delay] of steps) {
+    LADDER_TIMERS.push(
+      setTimeout(() => {
+        el.textContent = text;
+        el.classList.remove("hidden");
+      }, delay)
+    );
+  }
+}
+
 async function lookup() {
   const query = $("model-input").value.trim();
   if (!query) return;
@@ -358,15 +392,16 @@ async function lookup() {
     recordRecent(local.name);
     return;
   }
-  $("model-name").textContent = query + " …";
   $("behavior").classList.remove("hidden");
-  $("model-behavior").textContent = "Searching the web…";
+  $("model-name").textContent = query + " …";
+  searchLadder();
   try {
     const res = await fetch(`/api/model/${encodeURIComponent(query)}`);
     const data = await res.json();
     showBehavior(data.model, data.source);
     recordRecent(data.model.name || query);
   } catch {
+    stopSearchLadder();
     $("model-behavior").textContent =
       "Could not reach the search backend. Is the Flask server running?";
   }
@@ -613,6 +648,34 @@ function estimateCost(entry, original, tuned) {
   };
 }
 
+function countUp(el, target, format, duration = 500) {
+  if (
+    typeof requestAnimationFrame === "undefined" ||
+    typeof performance === "undefined"
+  ) {
+    el.textContent = format(target);
+    return;
+  }
+  const start = performance.now();
+  const step = (t) => {
+    const p = Math.min(1, (t - start) / duration);
+    const eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = format(Math.round(target * eased));
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function runExample() {
+  $("prompt-input").value = "fix my login function, it doesn't work";
+  const demo = findModel("o1") || modelEntries()[0];
+  if (demo && !isSelected(demo.name)) {
+    SELECTED.push({ name: demo.name, entry: demo });
+  }
+  renderSelected();
+  optimize();
+}
+
 function costLineHtml(entry, original, tuned) {
   const est = estimateCost(entry, original, tuned);
   if (!est) return `<span class="cost subtle">Subscription-based pricing — no per-token estimate.</span>`;
@@ -789,11 +852,34 @@ function renderLibrary() {
   const wrap = $("lib-list");
   if (!wrap) return;
   const q = ($("lib-search").value || "").toLowerCase();
-  const items = loadLib().filter((it) =>
+  const all = loadLib();
+  const items = all.filter((it) =>
     !q || (it.model + " " + it.original + " " + it.tuned).toLowerCase().includes(q)
   );
   wrap.innerHTML = "";
-  $("lib-empty").classList.toggle("hidden", loadLib().length > 0);
+  $("lib-empty").classList.toggle("hidden", all.length > 0);
+  const statsEl = $("lib-stats");
+  if (statsEl) {
+    const graded = all.filter((it) => it.grade && it.grade.total);
+    const pct = graded.length
+      ? Math.round(
+          (graded.reduce((a, it) => a + it.grade.passed / it.grade.total, 0) /
+            graded.length) *
+            100
+        )
+      : null;
+    const label =
+      all.length > 0
+        ? `${all.length} prompt${all.length === 1 ? "" : "s"} hardened` +
+          (pct !== null ? ` · ${pct}% of rules followed on average` : "")
+        : "";
+    statsEl.textContent = label;
+    statsEl.classList.toggle("hidden", !label);
+    if (pct !== null) {
+      statsEl.classList.toggle("good", pct >= 80);
+      statsEl.classList.toggle("warn", pct < 80);
+    }
+  }
   if (!items.length) return;
 
   for (const it of items) {
@@ -919,6 +1005,13 @@ function optimize() {
     const view = document.createElement("div");
     view.className = "prompt-view";
     view.innerHTML = renderHighlighted(prompt, text);
+    if (view.querySelectorAll) {
+      let mi = 0;
+      for (const m of view.querySelectorAll("mark")) {
+        m.style.animationDelay = `${Math.min(mi * 30, 600)}ms`;
+        mi++;
+      }
+    }
     card.appendChild(view);
 
     const plain = document.createElement("pre");
@@ -970,13 +1063,18 @@ function optimize() {
       const resp = gText.value.trim();
       if (!resp) { gText.focus(); return; }
       const result = gradeResponse(resp, tricks);
+      const scorePct = result.total ? result.passed / result.total : 0;
       gOut.innerHTML =
-        `<p class="grade-score"><strong>${result.passed}/${result.total} rules followed</strong></p>` +
+        `<p class="grade-score"><strong class="${scorePct >= 0.8 ? "good" : "warn"}"></strong></p>` +
         `<ul class="grade-list">` +
         result.checks.map((c) =>
           `<li class="${c.pass === true ? "pass" : c.pass === false ? "fail" : "na"}">${c.pass === true ? "✅" : c.pass === false ? "❌" : "➖"} <strong>${escapeHtml(c.title)}</strong> — ${escapeHtml(c.detail)}</li>`
         ).join("") +
         `</ul>`;
+      const scoreEl = gOut.querySelector(".grade-score strong");
+      if (scoreEl) {
+        countUp(scoreEl, result.passed, (n) => `${n}/${result.total} rules followed`);
+      }
       const saveBtn = document.createElement("button");
       saveBtn.textContent = "💾 Save prompt + grade to library";
       saveBtn.addEventListener("click", () => {
@@ -1107,6 +1205,7 @@ function wire() {
     const on = $("results-list").classList.toggle("ab");
     $("ab-toggle").textContent = on ? "▤ Stacked" : "⇔ Side-by-side";
   });
+  $("example-btn").addEventListener("click", runExample);
   $("prompt-input").addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") optimize();
   });

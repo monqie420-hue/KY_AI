@@ -55,6 +55,7 @@
         <span id="model-context" class="tag"></span>
         <span id="model-source" class="tag subtle"></span>
       </div>
+      <div id="search-status" class="search-status hidden"></div>
       <div class="plain-english" id="model-plain"></div>
       <div id="hf-box" class="hf-box hidden"></div>
 
@@ -103,6 +104,7 @@
           <input type="file" id="lib-import-file" accept=".json" class="hidden" />
           <button id="lib-clear">Clear all</button>
         </div>
+        <p id="lib-stats" class="lib-stats hidden"></p>
         <p id="lib-empty" class="subtle">Nothing saved yet — optimize a prompt, then use “Grade the model's response” → “Save prompt + grade to library”.</p>
         <div id="lib-list"></div>
       </details>
@@ -158,7 +160,8 @@
     <section id="result" class="card result-card">
       <div id="result-empty" class="result-empty">
         <p>Pick a model on the left, paste a prompt in the middle, then press <strong>✨ Optimize + harden</strong>.</p>
-        <p class="subtle">Your hardened prompt for each selected model appears here — with changes highlighted, a copy button, and a Markdown download.</p>
+        <button id="example-btn" class="primary-soft">▶ Try an example</button>
+        <p class="subtle">Your hardened prompt appears here — changes highlighted, copy button, Markdown download.</p>
       </div>
       <div class="row tight hidden" id="view-row">
         <button id="ab-toggle">⇔ Side-by-side</button>
