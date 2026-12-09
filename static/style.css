@@ -87,7 +87,8 @@ body {
   flex-direction: column;
   padding: 1.3rem 1.6rem 1rem;
   gap: 1rem;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .hero { flex: none; }
@@ -107,7 +108,7 @@ body {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(300px, 4fr) minmax(320px, 4fr) minmax(340px, 5fr);
+  grid-template-columns: minmax(0, 4fr) minmax(0, 4fr) minmax(0, 5fr);
   gap: 1rem;
 }
 
@@ -620,6 +621,11 @@ details[open] > summary { margin-bottom: .35rem; }
 }
 
 /* ---------- responsive ---------- */
+
+@media (max-width: 1400px) {
+  .sidebar { width: 232px; }
+  .content { padding: 1.1rem 1.2rem .9rem; }
+}
 
 @media (max-width: 1100px) {
   body { overflow: auto; height: auto; min-height: 100%; flex-direction: column; }

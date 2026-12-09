@@ -52,6 +52,46 @@ function modelEntries() {
   return Object.values(MODELS).filter((m) => m && m.name);
 }
 
+const DEFAULT_CHIP_KEYS = [
+  "gpt-5", "gpt-4o", "claude-sonnet-4", "claude-opus-4",
+  "o1", "gemini-2.5-pro", "deepseek-r1", "cursor",
+];
+
+function renderModelChips(query) {
+  const chips = $("chips");
+  if (!chips) return;
+  chips.innerHTML = "";
+  const q = (query || "").trim().toLowerCase();
+  let entries = q
+    ? modelEntries().filter(
+        (m) =>
+          m.name.toLowerCase().includes(q) ||
+          (m.vendor || "").toLowerCase().includes(q)
+      )
+    : DEFAULT_CHIP_KEYS.map((k) => MODELS[k]).filter(Boolean);
+  entries = entries.slice(0, 10);
+  const label = $("chips-label");
+  if (label) {
+    label.textContent = q
+      ? entries.length
+        ? `Matches for “${query.trim()}” — click to add:`
+        : "No matches in the knowledge base — press Analyze to search the web."
+      : "Popular models — click to add:";
+  }
+  for (const m of entries) {
+    const chip = document.createElement("button");
+    chip.className = "chip";
+    chip.dataset.key = m.name;
+    chip.textContent = m.name;
+    chip.title = "Click to add/remove from the selected set";
+    chip.addEventListener("click", () => toggleSelected(m.name, m));
+    chips.appendChild(chip);
+  }
+  document.querySelectorAll("#chips .chip").forEach((c) => {
+    c.classList.toggle("active", isSelected(c.dataset.key));
+  });
+}
+
 async function loadData() {
   try {
     let m, t;
@@ -75,20 +115,12 @@ async function loadData() {
     TRICKS = t.tricks;
 
     const list = $("model-list");
-    const chips = $("chips");
     for (const m of modelEntries()) {
       const opt = document.createElement("option");
       opt.value = m.name;
       list.appendChild(opt);
-
-      const chip = document.createElement("button");
-      chip.className = "chip";
-      chip.dataset.key = m.name;
-      chip.textContent = m.name;
-      chip.title = "Click to add/remove from the selected set";
-      chip.addEventListener("click", () => toggleSelected(m.name, m));
-      chips.appendChild(chip);
     }
+    renderModelChips("");
     showDataAge();
   } catch (err) {
     showFatal("Could not load model data. Is the server running (python app.py) and did you git pull the latest code? Details: " + err.message);
@@ -1190,6 +1222,9 @@ function wire() {
   $("add-btn").addEventListener("click", addToSelectedFromInput);
   $("model-input").addEventListener("keydown", (e) => {
     if (e.key === "Enter") { lookup(); addToSelectedFromInput(); }
+  });
+  $("model-input").addEventListener("input", () => {
+    renderModelChips($("model-input").value);
   });
   $("compare-btn").addEventListener("click", compare);
   $("compare-close").addEventListener("click", () => $("compare").classList.add("hidden"));
