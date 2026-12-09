@@ -953,13 +953,13 @@ function importLibrary(file) {
 function optimize() {
   const prompt = $("prompt-input").value.trim();
   if (!prompt) {
-    setStatus("Paste a prompt in step 2 first ↓");
+    setStatus("Paste a prompt in the middle column first");
     $("prompt-input").focus();
     return;
   }
   if (!SELECTED.length) addToSelectedFromInput();
   if (!SELECTED.length) {
-    setStatus("Type a model name in step 1 (or click a popular model chip) first ↑");
+    setStatus("Pick a model on the left first (or click a model chip)");
     $("model-input").focus();
     return;
   }

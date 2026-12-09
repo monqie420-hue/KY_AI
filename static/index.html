@@ -7,143 +7,154 @@
 <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
-<header class="topbar">
+
+<aside class="sidebar">
   <div class="brand">
     <h1>KY_AI</h1>
     <span class="subtitle">Prompt Tuner</span>
-    <span class="tagline">— know your AI before you trust it</span>
   </div>
-  <div id="data-age" class="data-age subtle hidden"></div>
-</header>
 
-<div id="error-banner" class="error-banner hidden"></div>
+  <div class="side-scroll">
+    <p class="side-label">Analyze a model</p>
+    <div class="row tight">
+      <input id="model-input" list="model-list" placeholder="Search any model name…" autocomplete="off" />
+      <datalist id="model-list"></datalist>
+      <button id="lookup-btn">Analyze</button>
+      <button id="add-btn" class="primary-soft">+ Add</button>
+    </div>
 
-<main class="app">
+    <div id="recent-wrap" class="hidden recent-wrap">
+      <p class="side-label">Recent</p>
+      <div id="recent-chips" class="chips"></div>
+    </div>
 
-  <!-- ─── column 1: model search ─── -->
-  <div class="col col-models">
-    <p class="col-title">1️⃣ Model</p>
+    <p class="side-label">Popular models</p>
+    <div id="chips" class="chips"></div>
 
-    <section class="card model-card">
+    <div id="selected-wrap" class="hidden">
+      <p class="side-label">Selected set <span class="subtle">(click to remove)</span></p>
+      <div id="selected-list" class="chips"></div>
       <div class="row tight">
-        <input id="model-input" list="model-list" placeholder="Search any model name…" autocomplete="off" />
-        <datalist id="model-list"></datalist>
-        <button id="lookup-btn">🔍 Analyze</button>
-        <button id="add-btn" class="primary-soft">+ Add</button>
+        <button id="compare-btn">⚖ Compare</button>
+        <button id="clear-btn">Clear set</button>
       </div>
-      <div id="recent-wrap" class="hidden recent-wrap">
-        <span class="subtle">Recent:</span>
-        <div id="recent-chips" class="chips"></div>
-      </div>
-      <div id="chips" class="chips"></div>
-      <div id="selected-wrap" class="hidden">
-        <h3>Selected <span class="subtle">(click to remove)</span></h3>
-        <div id="selected-list" class="chips"></div>
+    </div>
+  </div>
+
+  <div class="side-footer">
+    <div id="data-age" class="data-age subtle hidden"></div>
+    <p class="side-note">KY_AI · runs locally in your browser</p>
+  </div>
+</aside>
+
+<main class="content">
+  <div id="error-banner" class="error-banner hidden"></div>
+
+  <header class="hero">
+    <h2>Tune. Compare. Trust.</h2>
+    <p class="hero-sub">Analyze any AI model in plain English, compare models head-to-head, and get your prompt tuned and hardened for each one.</p>
+  </header>
+
+  <div class="workbench">
+
+    <div class="wb-col">
+      <p class="col-title">1️⃣ Your prompt</p>
+      <section class="card prompt-card">
+        <label for="prompt-input"><span class="subtle">Paste the prompt you were about to send to the model</span></label>
+        <textarea id="prompt-input" rows="8" placeholder="Paste the prompt you were about to send…"></textarea>
+        <div class="row tight options">
+          <label class="opt">Output:
+            <select id="output-mode">
+              <option value="full">Complete code (no placeholders)</option>
+              <option value="diff">Only changed lines / diff</option>
+            </select>
+          </label>
+          <label class="opt">Language:
+            <input id="language" placeholder="e.g. Python (optional)" />
+          </label>
+        </div>
         <div class="row tight">
-          <button id="compare-btn">⚖ Compare</button>
-          <button id="clear-btn">Clear set</button>
+          <button id="optimize-btn" class="primary">✨ Optimize + harden</button>
+          <span class="status-line" id="form-status"></span>
         </div>
-      </div>
-    </section>
+        <p class="subtle" id="optimize-hint">Tip: press Ctrl+Enter to optimize • add 2+ models for a recommendation of which one fits best.</p>
+      </section>
+    </div>
 
-    
-      </div>
-
-  <!-- ─── column 2: prompt + model details ─── -->
-  <div class="col col-prompt">
-    <p class="col-title">2️⃣ Your prompt</p>
-
-    <section class="card prompt-card">
-      <label for="prompt-input"><span class="subtle">Paste the prompt you were about to send to the model</span></label>
-      <textarea id="prompt-input" rows="8" placeholder="Paste the prompt you were about to send…"></textarea>
-      <div class="row tight options">
-        <label class="opt">Output:
-          <select id="output-mode">
-            <option value="full">Complete code (no placeholders)</option>
-            <option value="diff">Only changed lines / diff</option>
-          </select>
-        </label>
-        <label class="opt">Language:
-          <input id="language" placeholder="e.g. Python (optional)" />
-        </label>
-      </div>
-      <div class="row tight">
-        <button id="optimize-btn" class="primary">✨ Optimize + harden</button>
-        <span class="status-line" id="form-status"></span>
-      </div>
-      <p class="subtle" id="optimize-hint">Tip: press Ctrl+Enter to optimize • add 2+ models for a recommendation of which one fits best.</p>
-    </section>
-
-    <section id="behavior" class="card info-card hidden">
-      <h2 id="model-name"></h2>
-      <div class="meta">
-        <span id="model-vendor" class="tag"></span>
-        <span id="model-archetype" class="tag accent"></span>
-        <span id="model-released" class="tag"></span>
-        <span id="model-context" class="tag"></span>
-        <span id="model-source" class="tag subtle"></span>
-      </div>
-      <div id="search-status" class="search-status hidden"></div>
-      <div class="plain-english" id="model-plain"></div>
-      <div id="hf-box" class="hf-box hidden"></div>
-
-      <details id="search-details" class="hidden">
-        <summary>Live web results</summary>
-        <ul id="search-results"></ul>
-      </details>
-
-      <details class="deep-dive" id="deep-dive">
-        <summary>📋 Full details — behavior, strengths, speed…</summary>
-        <p id="model-behavior"></p>
-
-        <div class="info-grid">
-          <div class="info-cell" id="cell-origin">
-            <h4>Where it's from</h4><p id="m-origin"></p>
-          </div>
-          <div class="info-cell" id="cell-tuned">
-            <h4>What it's tuned for</h4><p id="m-tunedfor"></p>
-          </div>
-          <div class="info-cell" id="cell-strengths">
-            <h4>Strengths</h4><ul id="m-strengths"></ul>
-          </div>
-          <div class="info-cell" id="cell-weaknesses">
-            <h4>Watch out for</h4><ul id="m-weaknesses"></ul>
-          </div>
-          <div class="info-cell"><h4>Best for</h4><p id="m-bestfor"></p></div>
-          <div class="info-cell"><h4>Speed</h4><p id="m-speed"></p></div>
-          <div class="info-cell"><h4>Access</h4><p id="m-access"></p></div>
-          <div class="info-cell"><h4>Agentic ability</h4><p id="m-agentic"></p></div>
-          <div class="info-cell"><h4>Multimodal</h4><p id="m-multimodal"></p></div>
-          <div class="info-cell"><h4>Try instead</h4><p id="m-alternatives"></p></div>
+    <div class="wb-col">
+      <p class="col-title">2️⃣ Model details</p>
+      <section id="behavior" class="card info-card hidden">
+        <h2 id="model-name"></h2>
+        <div class="meta">
+          <span id="model-vendor" class="tag"></span>
+          <span id="model-archetype" class="tag accent"></span>
+          <span id="model-released" class="tag"></span>
+          <span id="model-context" class="tag"></span>
+          <span id="model-source" class="tag subtle"></span>
         </div>
+        <div id="search-status" class="search-status hidden"></div>
+        <div class="plain-english" id="model-plain"></div>
+        <div id="hf-box" class="hf-box hidden"></div>
 
-        <ul id="model-tips"></ul>
-        <p class="subtle disclaimer">Specs are approximate — verify on the vendor's page before purchasing.</p>
-      </details>
-    </section>
+        <details id="search-details" class="hidden">
+          <summary>Live web results</summary>
+          <ul id="search-results"></ul>
+        </details>
+
+        <details class="deep-dive" id="deep-dive">
+          <summary>📋 Full details — behavior, strengths, speed…</summary>
+          <p id="model-behavior"></p>
+
+          <div class="info-grid">
+            <div class="info-cell" id="cell-origin">
+              <h4>Where it's from</h4><p id="m-origin"></p>
+            </div>
+            <div class="info-cell" id="cell-tuned">
+              <h4>What it's tuned for</h4><p id="m-tunedfor"></p>
+            </div>
+            <div class="info-cell" id="cell-strengths">
+              <h4>Strengths</h4><ul id="m-strengths"></ul>
+            </div>
+            <div class="info-cell" id="cell-weaknesses">
+              <h4>Watch out for</h4><ul id="m-weaknesses"></ul>
+            </div>
+            <div class="info-cell"><h4>Best for</h4><p id="m-bestfor"></p></div>
+            <div class="info-cell"><h4>Speed</h4><p id="m-speed"></p></div>
+            <div class="info-cell"><h4>Access</h4><p id="m-access"></p></div>
+            <div class="info-cell"><h4>Agentic ability</h4><p id="m-agentic"></p></div>
+            <div class="info-cell"><h4>Multimodal</h4><p id="m-multimodal"></p></div>
+            <div class="info-cell"><h4>Try instead</h4><p id="m-alternatives"></p></div>
+          </div>
+
+          <ul id="model-tips"></ul>
+          <p class="subtle disclaimer">Specs are approximate — verify on the vendor's page before purchasing.</p>
+        </details>
+      </section>
+    </div>
+
+    <div class="wb-col">
+      <p class="col-title">3️⃣ Tuned output</p>
+      <section id="result" class="card result-card">
+        <div id="result-empty" class="result-empty">
+          <p>Pick a model on the left, paste a prompt, then press <strong>✨ Optimize + harden</strong>.</p>
+          <button id="example-btn" class="primary-soft">▶ Try an example</button>
+          <p class="subtle">Your hardened prompt appears here — changes highlighted, copy button, Markdown download.</p>
+        </div>
+        <div class="row tight hidden" id="view-row">
+          <button id="ab-toggle">⇔ Side-by-side</button>
+          <span class="subtle">compare two tuned prompts at once</span>
+        </div>
+        <div id="recommendation" class="hidden"></div>
+        <div id="results-list"></div>
+      </section>
+    </div>
+
   </div>
 
-  <!-- ─── column 3: tuned output + library/cheat sheet ─── -->
-  <div class="col col-output">
-    <p class="col-title">3️⃣ Tuned output</p>
-
-    <section id="result" class="card result-card">
-      <div id="result-empty" class="result-empty">
-        <p>Pick a model on the left, paste a prompt in the middle, then press <strong>✨ Optimize + harden</strong>.</p>
-        <button id="example-btn" class="primary-soft">▶ Try an example</button>
-        <p class="subtle">Your hardened prompt appears here — changes highlighted, copy button, Markdown download.</p>
-      </div>
-      <div class="row tight hidden" id="view-row">
-        <button id="ab-toggle">⇔ Side-by-side</button>
-        <span class="subtle">compare two tuned prompts at once</span>
-      </div>
-      <div id="recommendation" class="hidden"></div>
-      <div id="results-list"></div>
-    </section>
-
-    <section class="card extras">
-      <details class="deep-dive" id="library-details">
-        <summary>📚 Prompt library <span class="subtle">(local)</span></summary>
+  <div class="bottom-row">
+    <section class="card lib-card">
+      <details class="deep-dive" id="library-details" open>
+        <summary>📚 Prompt library <span class="subtle">(stored locally)</span></summary>
         <div class="row tight">
           <input id="lib-search" placeholder="Search saved prompts…" />
           <button id="lib-export">Export</button>
@@ -155,6 +166,9 @@
         <p id="lib-empty" class="subtle">Nothing saved yet — optimize a prompt, then use “Grade the model's response” → “Save prompt + grade to library”.</p>
         <div id="lib-list"></div>
       </details>
+    </section>
+
+    <section class="card extras">
       <details class="deep-dive">
         <summary>📖 Cheat sheet — model types & hardening tricks</summary>
         <div class="grid">
@@ -173,7 +187,6 @@
       </details>
     </section>
   </div>
-
 </main>
 
 <div id="compare" class="modal hidden">
