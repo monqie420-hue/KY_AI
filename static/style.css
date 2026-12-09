@@ -112,10 +112,12 @@ main.app {
 .card h2 { margin: 0 0 .5rem; font-size: 1rem; }
 label { display: block; margin-bottom: .4rem; font-size: .92rem; }
 
-/* column sizing: input cards fixed, info/result cards flex + scroll */
+/* column sizing: input cards fixed, info/result cards flex + scroll
+   col 2 = prompt (fixed) + model details (flexes)
+   col 3 = results (flexes) + library/cheat-sheet strips (fixed) */
 .model-card, .prompt-card, .extras { flex: none; }
 .info-card { flex: 1 1 auto; overflow-y: auto; }
-.result-card { flex: 1 1 auto; overflow-y: auto; }
+.result-card { flex: 1 1 auto; overflow-y: auto; min-height: 8rem; }
 
 /* thin scrollbars inside panels */
 .info-card::-webkit-scrollbar,
@@ -166,7 +168,7 @@ button.primary-soft:hover { background: rgba(108, 140, 255, 0.3); }
 /* ---------- chips ---------- */
 
 .chips { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .55rem; }
-#chips { max-height: 5.4rem; overflow-y: auto; }
+#chips { max-height: 7.6rem; overflow-y: auto; }
 .chip {
   background: #0c0e14;
   border: 1px solid var(--border);

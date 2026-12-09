@@ -20,7 +20,7 @@
 
 <main class="app">
 
-  <!-- ─── column 1: model search + info ─── -->
+  <!-- ─── column 1: model search ─── -->
   <div class="col col-models">
     <p class="col-title">1️⃣ Model</p>
 
@@ -44,6 +44,34 @@
           <button id="clear-btn">Clear set</button>
         </div>
       </div>
+    </section>
+
+    
+      </div>
+
+  <!-- ─── column 2: prompt + model details ─── -->
+  <div class="col col-prompt">
+    <p class="col-title">2️⃣ Your prompt</p>
+
+    <section class="card prompt-card">
+      <label for="prompt-input"><span class="subtle">Paste the prompt you were about to send to the model</span></label>
+      <textarea id="prompt-input" rows="8" placeholder="Paste the prompt you were about to send…"></textarea>
+      <div class="row tight options">
+        <label class="opt">Output:
+          <select id="output-mode">
+            <option value="full">Complete code (no placeholders)</option>
+            <option value="diff">Only changed lines / diff</option>
+          </select>
+        </label>
+        <label class="opt">Language:
+          <input id="language" placeholder="e.g. Python (optional)" />
+        </label>
+      </div>
+      <div class="row tight">
+        <button id="optimize-btn" class="primary">✨ Optimize + harden</button>
+        <span class="status-line" id="form-status"></span>
+      </div>
+      <p class="subtle" id="optimize-hint">Tip: press Ctrl+Enter to optimize • add 2+ models for a recommendation of which one fits best.</p>
     </section>
 
     <section id="behavior" class="card info-card hidden">
@@ -93,6 +121,25 @@
         <p class="subtle disclaimer">Specs are approximate — verify on the vendor's page before purchasing.</p>
       </details>
     </section>
+  </div>
+
+  <!-- ─── column 3: tuned output + library/cheat sheet ─── -->
+  <div class="col col-output">
+    <p class="col-title">3️⃣ Tuned output</p>
+
+    <section id="result" class="card result-card">
+      <div id="result-empty" class="result-empty">
+        <p>Pick a model on the left, paste a prompt in the middle, then press <strong>✨ Optimize + harden</strong>.</p>
+        <button id="example-btn" class="primary-soft">▶ Try an example</button>
+        <p class="subtle">Your hardened prompt appears here — changes highlighted, copy button, Markdown download.</p>
+      </div>
+      <div class="row tight hidden" id="view-row">
+        <button id="ab-toggle">⇔ Side-by-side</button>
+        <span class="subtle">compare two tuned prompts at once</span>
+      </div>
+      <div id="recommendation" class="hidden"></div>
+      <div id="results-list"></div>
+    </section>
 
     <section class="card extras">
       <details class="deep-dive" id="library-details">
@@ -124,51 +171,6 @@
           <div><h3>Assumption surfacing</h3><p>Vague prompts get their hidden assumptions listed up front.</p></div>
         </div>
       </details>
-    </section>
-  </div>
-
-  <!-- ─── column 2: prompt input ─── -->
-  <div class="col col-prompt">
-    <p class="col-title">2️⃣ Your prompt</p>
-
-    <section class="card prompt-card">
-      <label for="prompt-input"><span class="subtle">Paste the prompt you were about to send to the model</span></label>
-      <textarea id="prompt-input" rows="8" placeholder="Paste the prompt you were about to send…"></textarea>
-      <div class="row tight options">
-        <label class="opt">Output:
-          <select id="output-mode">
-            <option value="full">Complete code (no placeholders)</option>
-            <option value="diff">Only changed lines / diff</option>
-          </select>
-        </label>
-        <label class="opt">Language:
-          <input id="language" placeholder="e.g. Python (optional)" />
-        </label>
-      </div>
-      <div class="row tight">
-        <button id="optimize-btn" class="primary">✨ Optimize + harden</button>
-        <span class="status-line" id="form-status"></span>
-      </div>
-      <p class="subtle" id="optimize-hint">Tip: press Ctrl+Enter to optimize • add 2+ models for a recommendation of which one fits best.</p>
-    </section>
-  </div>
-
-  <!-- ─── column 3: tuned output ─── -->
-  <div class="col col-output">
-    <p class="col-title">3️⃣ Tuned output</p>
-
-    <section id="result" class="card result-card">
-      <div id="result-empty" class="result-empty">
-        <p>Pick a model on the left, paste a prompt in the middle, then press <strong>✨ Optimize + harden</strong>.</p>
-        <button id="example-btn" class="primary-soft">▶ Try an example</button>
-        <p class="subtle">Your hardened prompt appears here — changes highlighted, copy button, Markdown download.</p>
-      </div>
-      <div class="row tight hidden" id="view-row">
-        <button id="ab-toggle">⇔ Side-by-side</button>
-        <span class="subtle">compare two tuned prompts at once</span>
-      </div>
-      <div id="recommendation" class="hidden"></div>
-      <div id="results-list"></div>
     </section>
   </div>
 
