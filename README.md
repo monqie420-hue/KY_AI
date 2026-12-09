@@ -1,4 +1,4 @@
-# Prompt Tuner — Model Behavior & Prompt Optimizer
+# KY_AI — Prompt Tuner
 
 A small web app that answers three questions:
 
@@ -21,6 +21,30 @@ A small web app that answers three questions:
 
 Unknown models fall back to **live web search** (DuckDuckGo, no API key) and
 are heuristically classified from the search results.
+
+## Feedback loop features
+
+- **Response grading**: paste the model's answer back into a result card and it
+  is checked against the exact hardening rules that were applied — placeholders
+  present? diff-style output? valid JSON with the required fields? citations or
+  explicit "unknown"? — giving a per-model compliance score.
+- **Prompt library** (localStorage, stays in your browser): save tuned prompts
+  with their grade, rate outcomes 👍/👎, search, load back into the form, and
+  export/import the whole library as JSON.
+- **Cost & speed estimator**: every tuned prompt shows estimated tokens and
+  USD cost per run and per 1,000 runs (from structured `pricingIn`/`pricingOut`
+  fields), plus how much the hardening rules add.
+- **Data freshness**: `models.json` carries a `_meta.lastUpdated` stamp; the UI
+  warns when data is older than 60 days. `python update_data.py` best-effort
+  refreshes prices from vendor pages (dry-run by default; `--write` applies) and
+  lists which vendors need a manual check.
+
+## Chrome extension
+
+`extension/` contains an MV3 extension that rewrites the prompt **in place** on
+any AI chat site: focus the input, press **Alt+Shift+R** (or use the popup), and
+the tuned prompt replaces the text. Same engine and tricks as the web app; all
+local, nothing sent anywhere. See `extension/README.md`.
 
 ## Run
 

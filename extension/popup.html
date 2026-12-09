@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8" />
+<style>
+  body { width: 340px; font: 13px/1.45 system-ui, sans-serif; background: #0f1117; color: #e6e9f0; margin: 0; padding: 12px; }
+  h1 { font-size: 15px; margin: 0 0 8px; }
+  label { display: block; margin: 8px 0 2px; color: #9aa3b5; font-size: 12px; }
+  input, select, textarea { width: 100%; box-sizing: border-box; background: #0c0e14; color: #e6e9f0; border: 1px solid #2a2f3d; border-radius: 6px; padding: 6px; font: inherit; }
+  textarea { resize: vertical; font-family: ui-monospace, monospace; }
+  button { margin-top: 10px; width: 100%; background: #6c8cff; color: #fff; border: 0; border-radius: 6px; padding: 8px; font-weight: 600; cursor: pointer; }
+  button:hover { filter: brightness(1.1); }
+  pre { background: #0c0e14; border: 1px solid #2a2f3d; border-radius: 6px; padding: 8px; max-height: 200px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 11px; }
+  .hint { color: #9aa3b5; font-size: 11px; margin-top: 8px; }
+  .status { color: #42d392; font-size: 12px; margin-top: 6px; min-height: 16px; }
+  .err { color: #ff9aa5; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+  <h1><strong>KY_AI</strong> · Prompt Tuner</h1>
+  <label>Model</label>
+  <input id="model" list="models" placeholder="e.g. o1, GPT-4o, Cursor" />
+  <datalist id="models"></datalist>
+  <label>Output</label>
+  <select id="outputMode">
+    <option value="full">Complete code (no placeholders)</option>
+    <option value="diff">Only changed lines / diff</option>
+  </select>
+  <label>Language (optional)</label>
+  <input id="language" placeholder="e.g. Python" />
+  <label>Prompt (prefilled from the focused field)</label>
+  <textarea id="prompt" rows="5"></textarea>
+  <button id="rewrite">Rewrite in place (or Alt+Shift+R)</button>
+  <div class="status" id="status"></div>
+  <details id="preview-wrap" class="hidden">
+    <summary class="hint">Preview tuned prompt</summary>
+    <pre id="preview"></pre>
+  </details>
+  <p class="hint">Focus a chat input on any AI site, then click the button or press Alt+Shift+R. The tuned prompt replaces the field's text.</p>
+  <script src="models.js"></script>
+  <script src="tricks.js"></script>
+  <script src="engine.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

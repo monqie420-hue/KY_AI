@@ -3,114 +3,203 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Prompt Tuner — Model Behavior & Prompt Optimizer</title>
+<title>KY_AI — Prompt Tuner</title>
 <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
-<header>
-  <h1>🛠️ Prompt Tuner</h1>
-  <p>Pick an AI model to see how it behaves from a user's perspective — then paste your prompt and get a hardened, model-tuned version with changes highlighted.</p>
-</header>
 
-<main>
-  <section class="card">
-    <label for="model-input"><strong>1. Model</strong></label>
-    <div class="row">
-      <input id="model-input" list="model-list" placeholder="e.g. o1, Claude 3.5 Sonnet, Cursor, DeepSeek R1…" autocomplete="off" />
+<aside class="sidebar">
+  <div class="brand">
+    <h1>KY_AI</h1>
+    <span class="subtitle">Prompt Tuner</span>
+  </div>
+
+  <div class="side-scroll">
+    <p class="side-label">Analyze a model</p>
+    <div class="row tight">
+      <input id="model-input" list="model-list" placeholder="Search any model name…" autocomplete="off" />
       <datalist id="model-list"></datalist>
       <button id="lookup-btn">Analyze</button>
+      <button id="add-btn" class="primary-soft">+ Add</button>
     </div>
+
+    <div id="recent-wrap" class="hidden recent-wrap">
+      <p class="side-label">Recent</p>
+      <div id="recent-chips" class="chips"></div>
+    </div>
+
+    <p class="side-label" id="chips-label">Popular models — click to add:</p>
     <div id="chips" class="chips"></div>
-  </section>
 
-  <section id="behavior" class="card hidden">
-    <h2 id="model-name"></h2>
-    <div class="meta">
-      <span id="model-vendor" class="tag"></span>
-      <span id="model-archetype" class="tag accent"></span>
-      <span id="model-context" class="tag"></span>
-      <span id="model-source" class="tag subtle"></span>
-    </div>
-    <p id="model-behavior"></p>
-
-    <div class="info-grid">
-      <div class="info-cell" id="cell-strengths">
-        <h4>Strengths</h4><ul id="m-strengths"></ul>
+    <div id="selected-wrap" class="hidden">
+      <p class="side-label">Selected set <span class="subtle">(click to remove)</span></p>
+      <div id="selected-list" class="chips"></div>
+      <div class="row tight">
+        <button id="compare-btn">⚖ Compare</button>
+        <button id="clear-btn">Clear set</button>
       </div>
-      <div class="info-cell" id="cell-weaknesses">
-        <h4>Watch out for</h4><ul id="m-weaknesses"></ul>
-      </div>
-      <div class="info-cell"><h4>Best for</h4><p id="m-bestfor"></p></div>
-      <div class="info-cell"><h4>Pricing (approx.)</h4><p id="m-pricing"></p></div>
-      <div class="info-cell"><h4>Speed</h4><p id="m-speed"></p></div>
-      <div class="info-cell"><h4>Access</h4><p id="m-access"></p></div>
-      <div class="info-cell"><h4>Agentic ability</h4><p id="m-agentic"></p></div>
-      <div class="info-cell"><h4>Multimodal</h4><p id="m-multimodal"></p></div>
-      <div class="info-cell"><h4>Try instead</h4><p id="m-alternatives"></p></div>
+    </div>
+  </div>
+
+  <div class="side-footer">
+    <div id="data-age" class="data-age subtle hidden"></div>
+    <p class="side-note">KY_AI · runs locally in your browser</p>
+  </div>
+</aside>
+
+<main class="content">
+  <div id="error-banner" class="error-banner hidden"></div>
+
+  <header class="hero">
+    <h2>Tune. Compare. Trust.</h2>
+    <p class="hero-sub">Analyze any AI model in plain English, compare models head-to-head, and get your prompt tuned and hardened for each one.</p>
+  </header>
+
+  <div class="workbench">
+
+    <div class="wb-col">
+      <p class="col-title">1️⃣ Your prompt</p>
+      <section class="card prompt-card">
+        <label for="prompt-input"><span class="subtle">Paste the prompt you were about to send to the model</span></label>
+        <textarea id="prompt-input" rows="8" placeholder="Paste the prompt you were about to send…"></textarea>
+        <div class="row tight options">
+          <label class="opt">Output:
+            <select id="output-mode">
+              <option value="full">Complete code (no placeholders)</option>
+              <option value="diff">Only changed lines / diff</option>
+            </select>
+          </label>
+          <label class="opt">Language:
+            <input id="language" placeholder="e.g. Python (optional)" />
+          </label>
+        </div>
+        <div class="row tight">
+          <button id="optimize-btn" class="primary">✨ Optimize + harden</button>
+          <span class="status-line" id="form-status"></span>
+        </div>
+        <p class="subtle" id="optimize-hint">Tip: press Ctrl+Enter to optimize • add 2+ models for a recommendation of which one fits best.</p>
+      </section>
     </div>
 
-    <ul id="model-tips"></ul>
-    <details id="search-details" class="hidden">
-      <summary>Live web results</summary>
-      <ul id="search-results"></ul>
-    </details>
-    <p class="subtle disclaimer">Pricing and specs are approximate list prices and can change — always verify on the vendor's page before purchasing.</p>
-  </section>
+    <div class="wb-col">
+      <p class="col-title">2️⃣ Model details</p>
+      <section id="behavior" class="card info-card hidden">
+        <h2 id="model-name"></h2>
+        <div class="meta">
+          <span id="model-vendor" class="tag"></span>
+          <span id="model-archetype" class="tag accent"></span>
+          <span id="model-released" class="tag"></span>
+          <span id="model-context" class="tag"></span>
+          <span id="model-source" class="tag subtle"></span>
+        </div>
+        <div id="search-status" class="search-status hidden"></div>
+        <div class="plain-english" id="model-plain"></div>
+        <div id="hf-box" class="hf-box hidden"></div>
 
-  <section class="card">
-    <label for="prompt-input"><strong>2. Your prompt</strong></label>
-    <textarea id="prompt-input" rows="5" placeholder="Paste the prompt you were about to send…"></textarea>
-    <div class="row options">
-      <label class="opt">Output:
-        <select id="output-mode">
-          <option value="full">Complete code (no placeholders)</option>
-          <option value="diff">Only changed lines / diff</option>
-        </select>
-      </label>
-      <label class="opt">Language:
-        <input id="language" placeholder="e.g. Python (optional)" />
-      </label>
-    </div>
-    <button id="optimize-btn" class="primary">Optimize + harden for this model</button>
-  </section>
+        <details id="search-details" class="hidden">
+          <summary>Live web results</summary>
+          <ul id="search-results"></ul>
+        </details>
 
-  <section id="result" class="card hidden">
-    <h2>Tuned prompt</h2>
-    <div class="legend">
-      <span><mark>highlighted</mark> = added by the tuner</span>
-      <span><del>struck through</del> = removed from your prompt</span>
-    </div>
-    <div id="optimized-view" class="prompt-view"></div>
-    <pre id="optimized-output" class="hidden"></pre>
-    <div class="row">
-      <button id="copy-btn">Copy</button>
-      <button id="download-btn">Download .md report</button>
-      <label class="opt inline"><input type="checkbox" id="plain-toggle" /> Plain text</label>
-      <span id="copy-msg" class="subtle"></span>
-    </div>
-    <div id="tricks-list" class="hidden"></div>
-    <div id="why" class="why"></div>
-  </section>
+        <details class="deep-dive" id="deep-dive">
+          <summary>📋 Full details — behavior, strengths, speed…</summary>
+          <p id="model-behavior"></p>
 
-  <section class="card examples">
-    <h2>What changes per model type?</h2>
-    <div class="grid">
-      <div><h3>Standard models</h3><p>Explicit numbered steps, strict formatting rules, stated output boundaries.</p></div>
-      <div><h3>Reasoning models</h3><p>Goal + constraints + definition of done. “Think step by step” is stripped out.</p></div>
-      <div><h3>Code specialists</h3><p>Input/output contracts, test cases, edge-case checklists.</p></div>
-      <div><h3>IDE tools</h3><p>Short, local, tied to the current file. Scope limits instead of pasted context.</p></div>
+          <div class="info-grid">
+            <div class="info-cell" id="cell-origin">
+              <h4>Where it's from</h4><p id="m-origin"></p>
+            </div>
+            <div class="info-cell" id="cell-tuned">
+              <h4>What it's tuned for</h4><p id="m-tunedfor"></p>
+            </div>
+            <div class="info-cell" id="cell-strengths">
+              <h4>Strengths</h4><ul id="m-strengths"></ul>
+            </div>
+            <div class="info-cell" id="cell-weaknesses">
+              <h4>Watch out for</h4><ul id="m-weaknesses"></ul>
+            </div>
+            <div class="info-cell"><h4>Best for</h4><p id="m-bestfor"></p></div>
+            <div class="info-cell"><h4>Speed</h4><p id="m-speed"></p></div>
+            <div class="info-cell"><h4>Access</h4><p id="m-access"></p></div>
+            <div class="info-cell"><h4>Agentic ability</h4><p id="m-agentic"></p></div>
+            <div class="info-cell"><h4>Multimodal</h4><p id="m-multimodal"></p></div>
+            <div class="info-cell"><h4>Try instead</h4><p id="m-alternatives"></p></div>
+          </div>
+
+          <ul id="model-tips"></ul>
+          <p class="subtle disclaimer">Specs are approximate — verify on the vendor's page before purchasing.</p>
+        </details>
+      </section>
     </div>
-    <h2 class="spaced">Hardening tricks the tuner applies automatically</h2>
-    <div class="grid">
-      <div><h3>JSON schema lock</h3><p>Reports come back as structured claims with evidence + confidence, so fabrications stand out.</p></div>
-      <div><h3>Citation lock</h3><p>Factual claims need sources; “unknown” beats guessing.</p></div>
-      <div><h3>Self-verification</h3><p>The model must trace its code against test cases before answering.</p></div>
-      <div><h3>Assumption surfacing</h3><p>Vague prompts get their hidden assumptions listed up front.</p></div>
+
+    <div class="wb-col">
+      <p class="col-title">3️⃣ Tuned output</p>
+      <section id="result" class="card result-card">
+        <div id="result-empty" class="result-empty">
+          <p>Pick a model on the left, paste a prompt, then press <strong>✨ Optimize + harden</strong>.</p>
+          <button id="example-btn" class="primary-soft">▶ Try an example</button>
+          <p class="subtle">Your hardened prompt appears here — changes highlighted, copy button, Markdown download.</p>
+        </div>
+        <div class="row tight hidden" id="view-row">
+          <button id="ab-toggle">⇔ Side-by-side</button>
+          <span class="subtle">compare two tuned prompts at once</span>
+        </div>
+        <div id="recommendation" class="hidden"></div>
+        <div id="results-list"></div>
+      </section>
     </div>
-  </section>
+
+  </div>
+
+  <div class="bottom-row">
+    <section class="card lib-card">
+      <details class="deep-dive" id="library-details">
+        <summary>📚 Prompt library <span class="subtle">(stored locally)</span></summary>
+        <div class="row tight">
+          <input id="lib-search" placeholder="Search saved prompts…" />
+          <button id="lib-export">Export</button>
+          <button id="lib-import">Import</button>
+          <input type="file" id="lib-import-file" accept=".json" class="hidden" />
+          <button id="lib-clear">Clear all</button>
+        </div>
+        <p id="lib-stats" class="lib-stats hidden"></p>
+        <p id="lib-empty" class="subtle">Nothing saved yet — optimize a prompt, then use “Grade the model's response” → “Save prompt + grade to library”.</p>
+        <div id="lib-list"></div>
+      </details>
+    </section>
+
+    <section class="card extras">
+      <details class="deep-dive">
+        <summary>📖 Cheat sheet — model types & hardening tricks</summary>
+        <div class="grid">
+          <div><h3>Standard models</h3><p>Explicit numbered steps, strict formatting rules, stated output boundaries.</p></div>
+          <div><h3>Reasoning models</h3><p>Goal + constraints + definition of done. “Think step by step” is stripped out.</p></div>
+          <div><h3>Code specialists</h3><p>Input/output contracts, test cases, edge-case checklists.</p></div>
+          <div><h3>IDE tools</h3><p>Short, local, tied to the current file. Scope limits instead of pasted context.</p></div>
+        </div>
+        <h2 class="spaced">Hardening tricks applied automatically</h2>
+        <div class="grid">
+          <div><h3>JSON schema lock</h3><p>Structured claims with evidence + confidence, so fabrications stand out.</p></div>
+          <div><h3>Citation lock</h3><p>Factual claims need sources; “unknown” beats guessing.</p></div>
+          <div><h3>Self-verification</h3><p>The model must trace its code against test cases before answering.</p></div>
+          <div><h3>Assumption surfacing</h3><p>Vague prompts get their hidden assumptions listed up front.</p></div>
+        </div>
+      </details>
+    </section>
+  </div>
 </main>
 
-<footer>Prompt Tuner — knowledge base of major models, live web-search fallback, and an automatic prompt-hardening engine.</footer>
+<div id="compare" class="modal hidden">
+  <div class="compare-panel card">
+    <div class="compare-head">
+      <h2>⚖ Head-to-head comparison</h2>
+      <button id="compare-close">✕ Close</button>
+    </div>
+    <div class="table-wrap">
+      <table id="compare-table"></table>
+    </div>
+  </div>
+</div>
 
 <script src="/static/app.js"></script>
 </body>
